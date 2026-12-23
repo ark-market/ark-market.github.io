@@ -1,0 +1,16 @@
+{
+  "name": "ARK — Market Intelligence",
+  "short_name": "ARK",
+  "description": "Market Intelligence: memecoins, ações EUA e B3, com sinais, alertas e registro de acerto.",
+  "lang": "pt-BR",
+  "start_url": "/index.html#central",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {"src": "icone-192.png?v=ark2", "sizes": "192x192", "type": "image/png"},
+    {"src": "icone-512.png?v=ark2", "sizes": "512x512", "type": "image/png"},
+    {"src": "favicon.png?v=ark2", "sizes": "64x64", "type": "image/png"}
+  ]
+}

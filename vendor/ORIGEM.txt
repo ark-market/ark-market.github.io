@@ -1,0 +1,8 @@
+Arquivos de terceiros servidos localmente pelo app (DEC-030). Baixados do registro npm em 2026-12-05.
+
+echarts.min.js  <- npm echarts@5.5.0, package/dist/echarts.min.js (Apache-2.0, LICENSE-echarts.txt)
+saira.woff2     <- npm @fontsource-variable/saira@5.3.0, files/saira-latin-wdth-normal.woff2 (OFL-1.1, LICENSE-saira.txt)
+
+SHA-256:
+42f8329d989b6f6539dd2b15bbdf0d82025762ac112fbb60dc57b27d7bcf3946  echarts.min.js
+d5f1ee1ce85a2f6611d76bcd98738132f4706b099dc167f02c2093a1ec5eb975  saira.woff2
