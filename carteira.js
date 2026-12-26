@@ -3,14 +3,18 @@
 // Usa h, $, reais, pct, hora, endereco, janela, ramoDe, agoraMs e tudo, do script principal.
 
 // ---------- conta (pura: tests/test_carteira.py roda isto no node) ----------
-const chaveOp=o=>o.mercado+"|"+(o.mint||o.ativo);
+// BTC, bitcoin e Bitcoin são o mesmo investimento: sem isto, três linhas pequenas escapam do limite de um só
+const NOME_CRIPTO={btc:"Bitcoin",xbt:"Bitcoin",bitcoin:"Bitcoin",eth:"Ethereum",ether:"Ethereum",ethereum:"Ethereum",sol:"SOL",solana:"SOL"};
+const nomeCripto=t=>{const k=String(t).trim().toLowerCase();return Object.hasOwn(NOME_CRIPTO,k)?NOME_CRIPTO[k]:String(t).trim()};
+const nomeOp=o=>o.mercado==="cripto"?nomeCripto(o.ativo):o.ativo;
+const chaveOp=o=>o.mercado+"|"+(o.mint||nomeOp(o));
 // Preço médio: a venda baixa a parte proporcional do que foi pago; o que sobra da venda é ganho ou perda realizado.
 // Vendeu mais do que anotou ter comprado: a parte sem compra não tem custo conhecido e fica fora do ganho.
 function calcular(ops){
   const pos=new Map(),feita=o=>Date.parse(o.feita_em),nova=o=>o.criado_utc||"9";  // no mesmo minuto vale a ordem em que foi anotada
   const fila=[...ops].sort((a,b)=>feita(a)-feita(b)||(nova(a)<nova(b)?-1:nova(a)>nova(b)?1:0));
   for(const o of fila){
-    const k=chaveOp(o),p=pos.get(k)||{chave:k,mercado:o.mercado,ativo:o.ativo,mint:o.mint||null,qtd:0,custo:0,pago:0,recebido:0,baixado:0,realizado:0,falta:0,lucros:[],ops:[]};
+    const k=chaveOp(o),p=pos.get(k)||{chave:k,mercado:o.mercado,ativo:nomeOp(o),mint:o.mint||null,qtd:0,custo:0,pago:0,recebido:0,baixado:0,realizado:0,falta:0,lucros:[],ops:[]};
     pos.set(k,p);p.ops.push(o);const q=+o.quantidade,v=+o.valor_brl;
     if(o.tipo==="compra"){p.qtd+=q;p.custo+=v;p.pago+=v;continue}
     const tem=Math.min(q,p.qtd),folga=Math.max(q,p.qtd)*1e-9;
@@ -49,13 +53,18 @@ const duvida=t=>{const m=/^([1-9]\d{0,2})[.,](\d{3})$/.exec(String(t).replace(/\
 const lerQtd=t=>duvida(t)?NaN:lerNum(t);
 const lerDin=t=>lerNum(String(t).replace(/R\$/gi,""));
 const qtdTxt=q=>q.toLocaleString("pt-BR",{maximumFractionDigits:q>=1e3?2:q>=1?4:9});
+// quantidade para vender: quem copia o número arredondado que a tela mostra quer dizer tudo
+const qtdDe=(t,tem)=>lerNum(t)===lerNum(qtdTxt(tem))&&(!duvida(t)||t.trim()===qtdTxt(tem))?tem:lerQtd(t);
 const nomeLimpo=s=>[...String(s||"").replace(/[\p{C}<>,;]/gu,"").trim()].slice(0,24).join("");
 
 // ---------- dados ----------
 let OPS=null,opsVelha=false,opsErro="",opsIndo=null,DOLAR=null,COTAS={},cotasEm=0,lidasEm=0,lidasAs="",precoFalhou=false,histAberto=false;
 const nuvem=()=>window.ARK_NUVEM;
+// Bitcoin e SOL têm preço lido na Solana (o Bitcoin pela versão em token, cbBTC)
+const CRIPTOS={Bitcoin:"cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij",SOL:"So11111111111111111111111111111111111111112"};
+const mintDe=p=>p.mint||(p.mercado==="cripto"&&Object.hasOwn(CRIPTOS,p.ativo)?CRIPTOS[p.ativo]:null);
 let conta=0;  // muda quando a sessão acaba: resposta que ainda vinha da conta anterior é descartada
-function esquecerCarteira(){conta++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
+function esquecerCarteira(){conta++;pedido++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
 function lerOps(){
   if(opsIndo)return opsIndo;
   const de_quem=conta,vai=(async()=>{
@@ -96,8 +105,8 @@ async function lerDolar(){
 async function lerPrecos(pos){
   if(Date.now()-cotasEm<55e3)return false;
   cotasEm=Date.now();
-  const mints=pos.filter(p=>p.qtd&&p.mint).map(p=>p.mint);
-  const [m]=await Promise.allSettled([mints.length?lerMoedas(mints):0,pos.some(p=>p.qtd&&emDolar(p.mercado))?lerDolar():0]);
+  const mints=pos.filter(p=>p.qtd&&mintDe(p)).map(mintDe);
+  const [m]=await Promise.allSettled([mints.length?lerMoedas(mints):0,pos.some(p=>p.qtd&&(emDolar(p.mercado)||mintDe(p)))?lerDolar():0]);
   if(mints.length){
     precoFalhou=m.status!=="fulfilled";
     if(!precoFalhou){lidasEm=Date.now();lidasAs=hora(new Date(agoraMs()).toISOString()).slice(-5)}else if(Date.now()-lidasEm>6e5)COTAS={};
@@ -110,9 +119,10 @@ const PRECOS="ark.precos",digitados=()=>{try{const d=JSON.parse(localStorage.get
 // preço de hoje em reais. Moeda que a fonte leu e não tem mercado vale zero: sem isso a perda sumiria do total. Vem de onde houver: DEX Screener (moeda), leitura da ARK (ação) ou o que a pessoa digitou
 function precoDe(p){
   if(p.mint){const c=COTAS[p.mint];return c===null?{v:0}:c&&DOLAR?{v:c.usd*DOLAR.v}:null}
+  const m=mintDe(p),lido=m&&COTAS[m];if(lido&&DOLAR)return {v:lido.usd*DOLAR.v};  // sem leitura, vale o que a pessoa digitou
   const a=(ramoDe(p.mercado)?.ativos||[]).find(x=>x.simbolo===p.ativo);
   if(typeof a?.preco==="number"&&(p.mercado==="b3"||DOLAR))return {v:p.mercado==="b3"?a.preco:a.preco*DOLAR.v};
-  const d=digitados()[p.chave];return d&&d.p>0?{v:d.p,dia:hora(d.ts).slice(0,5)}:null;
+  const D=digitados(),d=D[p.chave]||(p.ops||[]).map(o=>D[o.mercado+"|"+o.ativo]).find(Boolean);return d&&d.p>0?{v:d.p,dia:hora(d.ts).slice(0,5)}:null;
 }
 const valorDe=(p,q=p.qtd)=>{const c=precoDe(p);if(!c)return null;const x=p.mint&&c.v?COTAS[p.mint].caixa:null;return recebe(c.v*q,x==null?null:x*DOLAR.v)};
 const cada=v=>v>=1?reais(v):"R$\u00a0"+v.toLocaleString("pt-BR",{minimumSignificantDigits:3,maximumSignificantDigits:3});
@@ -147,10 +157,10 @@ function carteira(){
   lerPrecos(pos).then(novo=>{if(novo&&ativa==="carteira"&&!$("janela").open)tudo()});
   const t=somar(pos,valorDe),abertas=pos.filter(p=>p.qtd),fechadas=pos.filter(p=>!p.qtd),bloco=(v,txt)=>h("span","tab",null,h("b",null,null,v),txt);
   el.append(h("div","acoes",null,botao("Adicionar investimento","sim",()=>anotar()),botao("Importar da B3","",importar),botao(escondido?"Mostrar valores":"Esconder valores","",()=>{escondido=!escondido;try{localStorage.setItem("ark.esconder",escondido?"1":"0")}catch(e){}tudo()})));
-  const as=abertas.some(p=>p.mint&&valorDe(p)!=null)?velha():"";
+  const as=abertas.some(p=>mintDe(p)&&valorDe(p)!=null)?velha():"";
   const total=pesos(pos,valorDe).total,com=t.abertas-t.semPreco;  // o mesmo total do Início: sem preço de hoje, conta pelo que foi pago
   el.append(h("div","res carteira",null,
-    ...(t.abertas?[bloco(din(total),(as?"valia às "+as:"vale agora")+(t.semPreco?", "+t.semPreco+" pelo valor que você pagou":"")),bloco(din(t.aberto),"você pagou"),...(com?[bloco(ganho(t.naMao,!t.semPreco&&t.custoMedido>0?t.naMao/t.custoMedido:null),(t.semPreco?"no que tem preço de hoje: "+com+" de "+t.abertas:"se vendesse tudo "+(as?"às "+as:"agora")))]:[])]:[]),
+    ...(t.abertas&&!com?[bloco(din(t.aberto),"você pagou")]:t.abertas?[bloco(din(total),(as?"valia às "+as:"vale agora")+(t.semPreco?", "+t.semPreco+" pelo valor que você pagou":"")),bloco(din(t.aberto),"você pagou"),...(com?[bloco(ganho(t.naMao,!t.semPreco&&t.custoMedido>0?t.naMao/t.custoMedido:null),(t.semPreco?"no que tem preço de hoje: "+com+" de "+t.abertas:"se vendesse tudo "+(as?"às "+as:"agora")))]:[])]:[]),
     ...(pos.some(p=>p.recebido)?[bloco(ganho(t.realizado),"já realizado nas vendas"),...(t.semPreco||!t.abertas?[]:[bloco(ganho(t.total,t.pct),"resultado de tudo, com as vendas")])]:[])));
   const ruins=pos.filter(p=>p.falta);
   if(ruins.length)el.append(h("p","neg","As vendas de "+ruins.map(p=>p.ativo).join(", ")+" passam do que você anotou como compra. A parte sem compra fica fora do ganho. Falta anotar uma compra ou há uma venda a mais. Se anotou a venda antes da compra, apague a venda e anote de novo."));
@@ -168,9 +178,9 @@ function tabela(pos,fim){
     const c=precoDe(p),v=valorDe(p),queda=p.mint&&v?1-v/(c.v*p.qtd):0;
     const res=fim?ganho(p.realizado,p.baixado>0?p.realizado/p.baixado:null):v==null?h("span","sec","sem preço agora"):ganho(v-p.custo,p.custo>0?v/p.custo-1:null);
     tb.append(h("tr",null,null,h("td",null,null,nomeAtivo(p.ativo,p)),h("td","sec tab",fim?CLASSE[p.mercado]:p.mercado==="renda_fixa"?"":qtdTxt(p.qtd)),h("td","sec tab",fim||p.mercado==="renda_fixa"?"":"a "+(escondido?"R$ ••••":cada(p.custo/p.qtd))),
-      h("td","d tab","pagou "+din(fim?p.baixado:p.custo)+(fim?", recebeu "+din(p.recebido):v==null?"":(p.mint&&velha()?", valia ":", vale ")+din(v))),
+      h("td","d tab","pagou "+din(fim?p.baixado:p.custo)+(fim?", recebeu "+din(p.recebido):v==null?"":(mintDe(p)&&!c.dia&&velha()?", valia ":", vale ")+din(v))),
       h("td","d tab",null,res,...(!fim&&v&&p.mint&&COTAS[p.mint].fora?[h("small","sec"," mercado em "+COTAS[p.mint].fora+", caixa que a ARK não conta: pode receber menos")]:!fim&&queda>.05?[h("small","sec"," vender tudo derruba o preço em "+pct(queda,0))]:!fim&&v===0?[h("small","sec"," sem mercado agora: conta como zero")]:!fim&&p.mint&&v!=null&&v&&COTAS[p.mint].caixa==null?[h("small","sec"," caixa não informado: pode receber menos")]:c?.dia?[h("small","sec"," preço digitado em "+c.dia)]:[])),
-      h("td","d",null,...(fim?[]:[...(!p.mint&&(!c||c.dia)?[botao("Preço de hoje","",()=>digitar(p))]:[]),p.mint?botao("Comprar","",()=>conferir(p.mint)):botaoCompra({simbolo:p.ativo},p.mercado,"btn"),botao(p.mercado==="renda_fixa"?"Resgatei":"Vendi","",()=>vender(p))].filter(Boolean)))));
+      h("td","d",null,...(fim?[]:[...(!p.mint&&(!c||c.dia)?[botao("Preço de hoje","",()=>digitar(p))]:[]),p.mint?botao("Comprar","",()=>conferir(p.mint)):p.mercado==="renda_fixa"||p.mercado==="outros"?null:botaoCompra({simbolo:p.ativo},p.mercado,"btn"),botao(p.mercado==="renda_fixa"?"Resgatei":"Vendi","",()=>vender(p))].filter(Boolean)))));
   });
   t.append(h("thead",null,null,hd),tb);return h("div","rolar minha",null,t);
 }
@@ -194,17 +204,17 @@ function entrada(modo,dica){const i=h("input");i.type="text";i.inputMode=modo;i.
 function quando(){const i=h("input");i.type="datetime-local";i.value=i.max=agoraLocal();i.required=true;return i}
 const mesma=(a,b)=>chaveOp(a)===chaveOp(b)&&a.tipo===b.tipo&&+a.quantidade===b.quantidade&&+a.valor_brl===b.valor_brl&&Date.parse(a.feita_em)===Date.parse(b.feita_em);
 // monta o formulário na janela; `montar` devolve a operação pronta ou o texto do que falta
-function formulario(titulo,campos,rotulo,montar,previa){
+function formulario(titulo,campos,rotulo,montar,previa,salvou){
   const f=h("form","anota"),aviso=h("p","nota"),erro=h("p","neg"),b=h("button","btn sim",rotulo),id=crypto.randomUUID();  // reenviar com o mesmo id não duplica
   aviso.setAttribute("role","status");erro.setAttribute("role","alert");b.type="submit";
   const ver=()=>{erro.textContent="";aviso.textContent=previa()||""};
   f.append(...campos,aviso,erro,b);f.oninput=ver;
   f.onsubmit=async e=>{
     e.preventDefault();if(b.disabled)return;
-    const o=montar();
+    const o=montar(),de_quem=conta;
     if(typeof o==="string"){erro.textContent=o;return}
     const outras=(OPS||[]).filter(x=>x.id!==id),p=calcular([...outras,{...o,id}]).find(p=>p.chave===chaveOp(o)),antes=calcular(outras).find(x=>x.chave===p.chave)?.falta||0;
-    if(o.tipo==="venda"&&p.falta>antes){erro.textContent="Nessa data você ainda não tinha essa quantidade. Confira a quantidade e o dia.";return}
+    if(o.tipo==="venda"&&p.falta>antes){erro.textContent="Nessa data você ainda não tinha essa quantidade. Se a data da compra é que está errada, apague a compra em Todas as anotações e anote de novo com “Não lembro a data”.";return}
     b.disabled=true;b.textContent="Salvando";
     const para=x=>{if(!f.isConnected||!$("janela").open)return alert(titulo+": "+x);erro.textContent=x;b.disabled=false;b.textContent=rotulo};
     const foi=await manda("carteira",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({id,...o})}),msg=opsErroMsg;
@@ -214,6 +224,7 @@ function formulario(titulo,campos,rotulo,montar,previa){
       if(ativa==="carteira")tudo();
       return para(g?"Já estava salvo com outros valores. Feche, apague em Todas as anotações e anote de novo.":foi?"Sem conexão. Tente de novo.":msg);
     }
+    if(de_quem===conta)salvou?.();
     cotasEm=0;if(!g&&OPS)OPS.push({id,...o});  // salvou mas não releu: sem isto a pessoa anotaria de novo
     const aberta=f.isConnected;if(aberta)$("janela").close();  // fechou e abriu outra enquanto salvava: não mexe na outra
     if(ativa==="carteira"||ativa==="minha")tudo();else if(aberta)trocarAba("carteira");
@@ -243,7 +254,7 @@ function anotar(pre={}){
     const m=endereco(end.value);
     if(meme()&&!m)return "Cole o endereço da moeda. É um código com 32 a 44 letras e números.";
     if(meme()&&(m!==mint||lendo)){clearTimeout(espera);busca();return "Buscando a moeda. Salve de novo em instantes."}  // nome e quantidade ainda são da anterior
-    const a=meme()?cota()?.nome||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):cod.value.trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
+    const a=meme()?cota()?.nome||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):(merc.value==="cripto"?nomeCripto(cod.value):cod.value).trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
     if(acao()&&!a){const t0=cod.value,x=lerCodigo(cod.value,merc.value);mostra();setTimeout(()=>{if(cod.value===t0)sim=x.pede||""},700);return x.erro}  // toque duplo não confirma
     if(!a)return "Escreva o nome, como CDB do Inter.";
     if(!numOk(v))return "Escreva quanto pagou, em reais.";
@@ -262,6 +273,7 @@ function anotar(pre={}){
   };
   // digitou o nome: toca no código certo
   const mostra=()=>{const t=cod.value.trim(),x=acao()&&t.length>1?lerCodigo(t,merc.value):{l:[]};
+    if(merc.value==="cripto"&&!t){nomes.replaceChildren(...["Bitcoin","Ethereum","SOL"].map(c=>botao(c,"",()=>{cod.value=c;mostra();ver();qtd.focus()})));nomes.hidden=false;return}
     nomes.replaceChildren(...x.l.map(c=>botao(c+tipoCod(c),"",()=>{cod.value=c;mostra();ver();qtd.focus()})));nomes.hidden=!x.l.length};
   cod.oninput=()=>{sim="";mostra()};semDia.onchange=()=>{dia.disabled=semDia.checked;ver()};
   lerEmpresas().then(()=>{if(cod.isConnected)troca()});
@@ -273,15 +285,17 @@ function anotar(pre={}){
   troca();if(pre.mint)busca();
 }
 function vender(p){
-  const qtd=entrada("decimal","Exemplo: 1500 ou 0,25"),val=entrada("decimal","Exemplo: 100"),dia=quando(),fixa=p.mercado==="renda_fixa",zerou=h("input");zerou.type="checkbox";let exata=null;
-  const parte=(t,k)=>botao(t,"",()=>{exata=p.qtd*k;qtd.value=qtdTxt(exata);ver()}),q=()=>fixa?zerou.checked?p.qtd:Math.min(p.qtd,lerDin(val.value)/(precoDe(p)?.v||p.custo/p.qtd)):exata??(lerNum(qtd.value)===lerNum(qtdTxt(p.qtd))&&(!duvida(qtd.value)||qtd.value.trim()===qtdTxt(p.qtd))?p.qtd:lerQtd(qtd.value));  // digitou o número arredondado da tela: é tudo
+  const qtd=entrada("decimal","Exemplo: 1500 ou 0,25"),val=entrada("decimal","Exemplo: 100"),dia=quando(),fixa=p.mercado==="renda_fixa",zerou=h("input"),ficou=entrada("decimal","Exemplo: 1200");zerou.type="checkbox";let exata=null;
+  const parte=(t,k)=>botao(t,"",()=>{exata=p.qtd*k;qtd.value=qtdTxt(exata);ver()}),sobra=()=>ficou.value.trim()?lerDin(ficou.value):null,tirou=()=>zerou.checked||sobra()===0,resto=()=>fixa&&!tirou()?sobra()??NaN:NaN,q=()=>fixa?tirou()?p.qtd:resto()>0?p.qtd*lerDin(val.value)/(lerDin(val.value)+resto()):Math.min(p.qtd,lerDin(val.value)/(precoDe(p)?.v||p.custo/p.qtd)):exata??qtdDe(qtd.value,p.qtd);
   qtd.oninput=()=>{exata=null};
-  const {ver}=formulario((fixa?"Resgatei ":"Vendi ")+p.ativo,[...(fixa?[]:[h("p","sec","Você tem "+qtdTxt(p.qtd)+"."),campo("Quantas vendeu?",qtd,"qtd"),h("div","acoes",null,parte("Tudo",1),parte("Metade",.5))]),campo(fixa?"Quanto caiu na conta? (R$)":"Quanto recebeu ao todo, já sem as taxas? (R$)",val,"val"),...(fixa?[h("label","marca",null,zerou,h("span",null,"Tirei tudo"))]:[]),campo("Quando?",dia,"dia")],fixa?"Salvar resgate":"Salvar venda",()=>{
+  const {ver}=formulario((fixa?"Resgatei ":"Vendi ")+p.ativo,[...(fixa?[]:[h("p","sec","Você tem "+qtdTxt(p.qtd)+"."),campo("Quantas vendeu?",qtd,"qtd"),h("div","acoes",null,parte("Tudo",1),parte("Metade",.5))]),campo(fixa?"Quanto caiu na conta? (R$)":"Quanto recebeu ao todo, já sem as taxas? (R$)",val,"val"),...(fixa?[h("label","marca",null,zerou,h("span",null,"Tirei tudo")),campo("Quanto ainda ficou lá? (R$, se souber)",ficou,"ficou")]:[]),campo("Quando?",dia,"dia")],fixa?"Salvar resgate":"Salvar venda",()=>{
     const v=lerDin(val.value),t=diaOk(dia);
     if(!fixa&&!(q()>0))return duvida(qtd.value)||"Escreva quantas vendeu.";
+    if(fixa&&!zerou.checked&&sobra()!=null&&!(sobra()>=0))return "Escreva só o número do que ainda ficou lá, como 1200.";
     if(fixa&&!(q()>0))return "Escreva quanto recebeu, em reais.";
     if(!(v>=0&&v<LIMITE)||!val.value.trim())return "Escreva quanto recebeu, em reais. Se perdeu tudo, escreva 0.";
     if(!t)return "Confira o dia e a hora da venda.";
+    if(fixa&&!tirou()&&!(resto()>0)&&q()>=p.qtd*(1-1e-9))return "Isso já cobre tudo o que você aplicou. Ainda ficou dinheiro lá? Escreva quanto, ou marque Tirei tudo.";
     return {tipo:"venda",mercado:p.mercado,ativo:p.ativo,...(p.mint?{mint:p.mint}:{}),quantidade:q(),valor_brl:v,feita_em:t};
   },()=>{
     const n=q(),v=lerDin(val.value),c=precoDe(p),t=diaOk(dia);
@@ -290,7 +304,9 @@ function vender(p){
     if(n>tinha*(1+1e-9))return "Nessa data você tinha "+(fixa?reais(tinha)+" aplicados":qtdTxt(tinha))+".";
     const custo=la.custo*n/tinha;
     if(val.value.trim()&&v>=0){const g=v-custo;return "Pagou "+reais(custo)+" por essa parte: "+(Math.abs(g)<.005?"saiu no zero a zero.":(g>0?"ganho de ":"perda de ")+reais(Math.abs(g))+".")}
-    return c?.v&&!fixa?"Pelo preço "+(p.mint&&velha()?"das "+velha():"de agora")+" você receberia perto de "+reais(valorDe(p,n))+", sem contar taxas.":"";
+    return c?.v&&!fixa?"Pelo preço "+(c.dia?"que você digitou em "+c.dia:mintDe(p)&&velha()?"das "+velha():"de agora")+" você receberia perto de "+reais(valorDe(p,n))+", sem contar taxas.":"";
+  },()=>{  // o que saiu mais o que ficou é quanto valia hoje
+    if(resto()>0&&agoraMs()-Date.parse(diaOk(dia))<864e5)try{localStorage.setItem(PRECOS,JSON.stringify({...digitados(),[p.chave]:{p:(lerDin(val.value)+resto())/p.qtd,ts:new Date(agoraMs()).toISOString()}}))}catch(e){}
   });
 }
 function digitar(p){

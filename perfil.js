@@ -47,20 +47,23 @@ function achados(p,q,pos,vale,empresaDe){
     const u=e.parcial||e.ano,nome=x.p.ativo;
     if(u?.luc<0)out.push(["neg",nome+" teve "+lucroTxt(u.luc,e).toLowerCase().replace(/r\$/g,"R$").replace(/us\$/g,"US$")+" nas contas até "+diaBr(u.fim)+"."]);
     else if(u?.luc>0&&u.luc0>0&&u.luc<u.luc0*.7)out.push(["neg","O lucro de "+nome+" caiu "+pc(1-u.luc/u.luc0)+" nas contas até "+diaBr(u.fim)+"."]);
-    if(u?.pl<0)out.push(["neg",nome+" deve mais do que tem, nas contas até "+diaBr(u.fim)+"."]);
+    if(u?.pl<0&&!recompra(e))out.push(["neg",nome+" deve mais do que tem, nas contas até "+diaBr(u.fim)+"."]);
   });
   setor.forEach((v,s)=>{const w=v.reduce((t,x)=>t+x.w,0);if(v.length>1&&w>.5)out.push(["neg",pc(w)+" do que você tem está em um setor só: "+s+"."])});
   const sem=l.filter(x=>x.estimado&&!x.p.mint);
   if(sem.length)out.push(["sec",(sem.length>1?sem.length+" investimentos estão":sem[0].p.ativo+" está")+" pelo valor que você pagou. Ponha o preço de hoje na aba Carteira para a conta ficar certa."]);
   return out;
 }
+// quanto dinheiro novo ainda cabe até o limite da própria pessoa: (já tem + x) / (total + x) = limite
+const cabe=(tem,total,lim)=>lim>=100?null:Math.max(0,(lim/100*total-tem)/(1-lim/100));
 // antes de uma compra: [cor, frase] com quanto a pessoa já tem disso, contra o limite dela; null se não há o que dizer
 function jaTem(p,q,pos,vale,mercado,ativo,mint){
-  const {l}=pesos(pos,vale),lim=limites(p,q);if(!l.length)return null;
+  const {l,total}=pesos(pos,vale),lim=limites(p,q);if(!l.length)return null;
+  const falta=(tem,k)=>{const c=cabe(tem,total,k);return c>=1?" Até ele cabem "+reais(Math.floor(c))+"."+(l.some(x=>x.estimado)?" A conta usa o valor pago onde falta o preço de hoje.":""):""};
   const r=l.filter(x=>ARRISCADO(x.p.mercado)).reduce((s,x)=>s+x.w,0),x=l.find(x=>x.p.mercado===mercado&&(mint?x.p.mint===mint:x.p.ativo===ativo));  // símbolo de moeda se repete; o endereço não
-  if(ARRISCADO(mercado)&&lim.risco!=null)return [r>=lim.risco/100?"neg":"sec","Memecoins e cripto já são "+(r?pc(r):"0%")+" do que você tem. O limite do seu perfil é "+lim.risco+"%."];
+  if(ARRISCADO(mercado)&&lim.risco!=null)return [r>=lim.risco/100?"neg":"sec","Memecoins e cripto já são "+(r?pc(r):"0%")+" do que você tem. O limite do seu perfil é "+lim.risco+"%."+falta(r*total,lim.risco)];
   if(!x)return null;
-  return [lim.maior!=null&&x.w>=lim.maior/100?"neg":"sec","Você já tem "+ativo+": "+pc(x.w)+" da sua carteira"+(lim.maior!=null?", e o seu limite para um investimento só é "+lim.maior+"%":"")+"."];
+  return [lim.maior!=null&&x.w>=lim.maior/100?"neg":"sec","Você já tem "+ativo+": "+pc(x.w)+" da sua carteira"+(lim.maior!=null?", e o seu limite para um investimento só é "+lim.maior+"%":"")+"."+(lim.maior!=null?falta(x.v,lim.maior):"")];
 }
 
 // ---------- telas ----------

@@ -104,7 +104,7 @@ h3{font-weight:600;font-size:var(--f1);letter-spacing:.08em;text-transform:upper
 .duas{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--e4);margin-top:var(--e5)}
 .duas{scroll-margin-top:120px}.duas>section,#ramo>.sep:not(h2,details),#ramo>.res,#ramo>.duas~section,#radar:not(:empty){padding:var(--e5);background:var(--graf)}
 .duas>:only-child{grid-column:1/-1}
-.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:var(--e4) var(--e5);margin:0 0 var(--e4);font-size:var(--f1);color:var(--aco)}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:var(--e4) var(--e5);margin:0 0 var(--e4);font-size:var(--f1);color:var(--aco)}
 @media(min-width:700px){.res{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}}
 .res b{display:block;font-size:var(--f5);line-height:1.25;color:var(--cromo);font-variation-settings:"wdth" 110}
 table{width:100%;border-collapse:collapse;font-size:var(--f2)}
@@ -272,7 +272,7 @@ details[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
   <form id="busca" role="search"><label for="b-t" class="so-leitor">Procurar empresa, ação ou moeda</label><input id="b-t" type="search" autocomplete="off" spellcheck="false" placeholder="Empresa, ação ou moeda"><div id="achou" aria-live="polite" hidden></div></form>
   <span id="s-scanner"></span><span id="s-quando"></span>
   <button type="button" id="ajuda">Como usar</button>
-  <a href="cerebro.html">Cérebro</a>
+  <a id="cerebro" href="cerebro.html" hidden>Cérebro</a>
   <a id="tecnico" href="painel.html">Painel técnico</a>
 </div></header>
 <main>
@@ -286,13 +286,13 @@ details[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
 <dialog id="janela" aria-labelledby="j-t"></dialog>
 <script src="nuvem.js?v=4e08e0a6"></script>
 <script src="estado.js?app=1"></script>
-<script src="carteira.js?v=e28d7f4d"></script>
+<script src="carteira.js?v=e9a04dad"></script>
 <script src="defesa.js?v=4add6771"></script>
 <script src="operador.js?v=850803dc"></script>
-<script src="perfil.js?v=0f49f382"></script>
+<script src="perfil.js?v=37b94859"></script>
 <script src="importar.js?v=01e5b5c0"></script>
-<script src="ficticia.js?v=510c59d6"></script>
-<script src="minha.js?v=ce984760"></script>
+<script src="ficticia.js?v=344a6cc1"></script>
+<script src="minha.js?v=38dbb539"></script>
 <script>
 let E=window.ESTADO||null,ativa=(location.hash||"").slice(1);
 const $=id=>document.getElementById(id);
@@ -505,7 +505,8 @@ function janela(titulo,...corpo){
   d.replaceChildren(t,...corpo,h("nav",null,null,b));if(!d.open)d.showModal();d.scrollTop=0;t.focus();
 }
 function moldura(a,chave){
-  const u=!/^[A-Z0-9.]{1,10}$/.test(a.simbolo||"")?null:"https://www.tradingview-widget.com/embed-widget/mini-symbol-overview/?locale=br#"+encodeURIComponent(JSON.stringify({symbol:(chave==="b3"?"BMFBOVESPA":a.bolsa||BOLSA[a.simbolo]||"NASDAQ")+":"+a.simbolo,width:"100%",height:"100%",locale:"br",dateRange:"1M",colorTheme:"dark",isTransparent:true}));
+  const c=String(a.simbolo||"").replace("-","."),b=chave==="b3"?"BMFBOVESPA":a.bolsa||BOLSA[a.simbolo]||(typeof porCodigo==="function"&&porCodigo(c.replace(".","-"))?.b)||"NASDAQ";
+  const u=!/^[A-Z0-9.]{1,10}$/.test(c)?null:"https://www.tradingview-widget.com/embed-widget/mini-symbol-overview/?locale=br#"+encodeURIComponent(JSON.stringify({symbol:b+":"+c,width:"100%",height:"100%",locale:"br",dateRange:"1M",colorTheme:"dark",isTransparent:true}));
   if(!u)return null;
   const f=h("iframe");f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");f.referrerPolicy="origin";f.title="Gráfico de "+a.simbolo;f.src=u;return f;
 }
@@ -528,10 +529,10 @@ function linha(velas){
 }
 // "Confira uma moeda": o que dá para ver na hora, contra o que a ARK exige (entradas.LIQ_MIN e MIN_TX)
 const CAIXA=30000,NEGOCIOS=100;
-// DEC-058: a regra de compra em teste, com o que já aconteceu
+// DEC-058, encerrada sem leitura pela DEC-074: o que já aconteceu é aprendizagem, nunca prova
 function regra30(){
   const r=ramoDe("memecoins")?.papel?.caixa_30;
-  return r?"Regra em teste: caixa de US$ 30 mil ou mais e venda em 1 hora. Das "+r.medidas+" moedas assim, "+r.lucro+" deram lucro, com média de "+(r.media_1h>0?"+":"")+pct(r.media_1h,0)+"."+(r.media_24h!=null?" Segurando 24 horas, a média "+(r.medidas_24h===r.medidas?"das mesmas":"das "+r.medidas_24h+" já medidas")+" foi "+(r.media_24h>0?"+":"")+pct(r.media_24h,0)+".":"")+(r.medidas===8?" São as mesmas 8 moedas que criaram a regra: ainda não há nenhuma nova (0 de 60).":" A conta inclui as 8 moedas que criaram a regra: a prova são as próximas ("+(r.medidas-8)+" de 60)."):"";
+  return r?"A regra da ARK: caixa de US$ 30 mil ou mais e venda em 1 hora. Das "+r.medidas+" moedas assim, "+r.lucro+" deram lucro, com média de "+(r.media_1h>0?"+":"")+pct(r.media_1h,0)+"."+(r.media_24h!=null?" Segurando 24 horas, a média "+(r.medidas_24h===r.medidas?"das mesmas":"das "+r.medidas_24h+" já medidas")+" foi "+(r.media_24h>0?"+":"")+pct(r.media_24h,0)+".":"")+(r.medidas===8?" São as mesmas 8 moedas que criaram a regra":" Dessas, 8 criaram a regra")+": serve para aprender, não prova que funciona.":"";
 }
 const trocas=p=>(+p.txns?.h24?.buys||0)+(+p.txns?.h24?.sells||0);
 function parecer(ps,a,pos){  // ps: todos os mercados da mesma moeda
@@ -612,23 +613,32 @@ function campoConferir(){
 const CORRETORAS={xp:["XP","https://www.xpi.com.br/","b3 acoes_eua"],nubank:["Nubank","https://nubank.com.br/","b3"],inter:["Inter","https://inter.co/","b3 acoes_eua"],btg:["BTG Pactual","https://www.btgpactual.com/","b3 acoes_eua"],rico:["Rico","https://www.rico.com.vc/","b3"],clear:["Clear","https://corretora.clear.com.br/","b3"],itau:["Itaú","https://www.itau.com.br/","b3"],avenue:["Avenue","https://avenue.us/","acoes_eua"],nomad:["Nomad","https://www.nomadglobal.com/","acoes_eua"]};
 function ondeComprar(a,chave,minhas=[]){
   if(chave==="memecoins"){const jp=link(JUPITER,a.mint),ax=link(AXIOM,a.mint,AXIOM_FIM);return jp&&ax?[["Comprar na Jupiter",jp],["Comprar no Axiom",ax]]:[]}
+  if(chave==="cripto")return a.simbolo==="Bitcoin"?[["Versão em token (cbBTC), na Jupiter",link(JUPITER,CRIPTOS.Bitcoin)]].filter(x=>x[1]):[];
   if(!/^[A-Z0-9.\-]{1,10}$/.test(a.simbolo||""))return [];
   const l=Object.entries(CORRETORAS).filter(([,c])=>c[2].includes(chave)),m=l.filter(([k])=>minhas.includes(k)),x=chave==="acoes_eua"&&link(JUPITER,Object.hasOwn(XSTOCKS,a.simbolo)?XSTOCKS[a.simbolo]:null);
   return [...(m.length?m:l).map(([,[n,u]])=>["Abrir "+n,u]),...(x?[["Versão em token, na Jupiter",x]]:[])];
 }
+// a janela que depende da rede só abre se a pessoa não abriu nem fechou outra enquanto isso
+function depois(espera,f){const meu=++pedido,antes=$("janela").firstChild;return espera.then(()=>{if(meu===pedido&&$("janela").firstChild===antes)f()})}
+function abreCompra(a,chave){const vai=()=>janelaCompra(a,chave);if(chave==="memecoins")vai();else depois(chave==="cripto"?Promise.allSettled([lerMoedas([CRIPTOS[a.simbolo]]),lerDolar()]):chave==="acoes_eua"?lerEUA():lerEmpresas(),vai)}
 function botaoCompra(a,chave,cls){
-  if(!ondeComprar(a,chave).length)return null;
-  const b=h("button",cls,"Comprar");b.type="button";b.setAttribute("aria-label","Comprar "+(a.simbolo||"esta moeda"));b.onclick=()=>chave==="memecoins"||EMP()?janelaCompra(a,chave):lerEmpresas().then(()=>janelaCompra(a,chave));return b;
+  if(!ondeComprar(a,chave).length&&!(chave==="cripto"&&Object.hasOwn(CRIPTOS,a.simbolo)))return null;
+  const b=h("button",cls,"Comprar");b.type="button";b.setAttribute("aria-label","Comprar "+(a.simbolo||"esta moeda"));b.onclick=()=>abreCompra(a,chave);return b;
+}
+// o que a ARK leu da moeda, na mesma frase na compra de verdade e no treino
+function leituraDe(a){
+  const m=motivos(a,comData(limpo(a.motivo||""),a)),lidaEm=a.avaliado_utc?" Leitura de "+hora(a.avaliado_utc)+".":"";
+  return a.sinal==="EVITAR"?["neg","A ARK viu sinais de golpe: "+(m[0]||"evite")+"."+lidaEm]:a.sinal==="COMPRAR"?["sec","Passou no filtro da ARK, que ainda não provou que funciona. "+(saida(a)||"")]:["neg","Não passou em tudo o que a ARK exige"+(m[0]?": "+m[0]:"")+"."+lidaEm];
 }
 // a compra acontece na corretora ou na carteira da pessoa: aqui ela vê o que a ARK sabe, escolhe onde e anota depois
 function janelaCompra(a,chave){
-  const meme=chave==="memecoins",e=!meme&&porCodigo(a.simbolo),p=lerPerfil(),nome=meme?comFim(a.simbolo||"moeda",a.mint):e?nomeEmp(e)+" ("+a.simbolo+")":Object.hasOwn(EMPRESA,a.simbolo)?EMPRESA[a.simbolo]+" ("+a.simbolo+")":a.simbolo||"moeda",l=[];
+  const meme=chave==="memecoins",cripto=chave==="cripto",e=!meme&&!cripto&&porCodigo(a.simbolo),p=lerPerfil(),nome=meme?comFim(a.simbolo||"moeda",a.mint):e?nomeEmp(e)+" ("+a.simbolo+")":Object.hasOwn(EMPRESA,a.simbolo)?EMPRESA[a.simbolo]+" ("+a.simbolo+")":a.simbolo||"moeda",l=[];
   if(a.fim)l.push([/^Passou em tudo/.test(a.fim)?"sec":"neg",a.fim]);
-  else if(meme){const m=motivos(a,comData(limpo(a.motivo||""),a)),lidaEm=a.avaliado_utc?" Leitura de "+hora(a.avaliado_utc)+".":"";
-    l.push(a.sinal==="EVITAR"?["neg","A ARK viu sinais de golpe: "+(m[0]||"evite")+"."+lidaEm]:a.sinal==="COMPRAR"?["sec","Passou no filtro da ARK, que ainda está em teste. "+(saida(a)||"")]:["neg","Não passou em tudo o que a ARK exige"+(m[0]?": "+m[0]:"")+"."+lidaEm]);
-  }else{
+  else if(meme)l.push(leituraDe(a));
+  else{
     const c=precoDe({mercado:chave,ativo:a.simbolo,chave:chave+"|"+a.simbolo}),x=ramoDe(chave)?.ativos?.find(x=>x.simbolo===a.simbolo);
-    if(c)l.push(["sec",(c.dia?"Preço que você digitou em "+c.dia:"Último fechamento lido")+": "+(typeof x?.preco==="number"&&chave==="acoes_eua"?"US$ "+preco(x.preco)+", perto de ":"")+reais(c.v)+" cada."]);
+    if(c)l.push(["sec",(c.dia?"Preço que você digitou em "+c.dia:cripto?agoraMs()-COTAS[CRIPTOS[a.simbolo]].em<12e4?"Preço de agora":"Preço lido às "+hora(new Date(COTAS[CRIPTOS[a.simbolo]].em).toISOString()).slice(-5):"Último fechamento lido")+": "+(typeof x?.preco==="number"&&chave==="acoes_eua"?"US$ "+preco(x.preco)+", perto de ":"")+reais(c.v)+" cada."]);
+    else if(cripto)l.push(["sec","O preço não carregou agora."]);
     if(e)l.push(...fatos(e,setoresDe(e)).slice(0,3));
   }
   const ja=OPS&&jaTem(p,enquadrar(p),calcular(OPS),valorDe,chave,a.simbolo,a.mint);if(ja)l.push(ja);
@@ -647,8 +657,8 @@ function janelaCompra(a,chave){
   const firme=!meme||a.sinal==="COMPRAR"||/^Passou em tudo/.test(a.fim||"");  // sem ter passado, o link fica à vista mas sem destaque
   onde.append(...ondeComprar(a,chave,p.corretoras).map(([t,u],i)=>{const x=ancora(t,u);if(!i&&firme)x.classList.add("compra");return x}));
   janela("Comprar "+nome,...(ul.children.length?[ul]:[]),
-    h("h3",null,meme?"Onde comprar":"Abra a sua corretora e procure por "+a.simbolo),onde,copia,
-    ...(nuvem()?[h("h3",null,"Quer testar antes?"),h("p",null,null,botao("Comprar no treino, com dinheiro fictício","",()=>ordemF({mercado:chave,ativo:a.simbolo,mint:meme?a.mint:null}))),h("p",null,null,botao("Já comprei, anotar na carteira","",()=>anotar({mercado:chave,ativo:a.simbolo,...(meme?{mint:a.mint}:{})})))]:[]),
+    h("h3",null,meme||cripto?"Onde comprar":"Abra a sua corretora e procure por "+a.simbolo),...(cripto?[h("p",null,"Na corretora que você já usa. Muitas vendem "+a.simbolo+" pelo aplicativo.")]:[]),onde,...(cripto?[]:[copia]),
+    ...(nuvem()?[h("h3",null,"Quer testar antes?"),h("p",null,null,botao("Comprar no treino, com dinheiro fictício","",()=>ordemF({mercado:chave,ativo:a.simbolo,mint:meme?a.mint:cripto?CRIPTOS[a.simbolo]:null}))),h("p",null,null,botao("Já comprei, anotar na carteira","",()=>anotar({mercado:chave,ativo:a.simbolo,...(meme?{mint:a.mint}:{})})))]:[]),
     h("p","nota","A ARK não recebe o dinheiro nem envia a ordem."+(meme?" Confira o código da moeda antes de confirmar.":"")));
 }
 function comprar(a,chave){
@@ -723,7 +733,7 @@ function ativo(a,chave){
   if(a.nao_enviado)meta.push(a.nao_enviado);
   const nota=a.acerto_medido!=null&&!carteira,gm=meme&&verGrafico(a,chave,"lk"),dob=h("div","ind dobra");
   if(dobra&&(mais_.length||meta.length)){
-    const d=h("details",null,null,h("summary",null,mais_.length?"mais "+mais_.length+(mais_.length>1?" motivos":" motivo")+(nota?" e quanto acerta":""):nota?"quanto acerta":"detalhes"),...mais_.map(m=>h("p",null,m)),...(meta.length?[partes(meta.join(" · "))]:[]));
+    const d=h("details",null,null,h("summary",null,mais_.length?"mais "+mais_.length+(mais_.length>1?" motivos":" motivo"):nota?"quanto acerta":"detalhes"),...mais_.map(m=>h("p",null,m)),...(meta.length?[partes(meta.join(" · "))]:[]));
     d.open=abertos.has(a.mint);d.ontoggle=()=>d.open?abertos.add(a.mint):abertos.delete(a.mint);dob.append(d);
   }else if(meta.length)li.append(meme?h("span","meta",null,...meta.map(m=>h("p",null,m))):partes(meta.join(" · ")));
   if(gm||dobra){const bc=dobra&&botaoCompra(a,chave,"lk");dob.append(h("span","acao",null,...[bc,gm].filter(Boolean)))}if(dob.children.length)li.append(dob);
@@ -940,7 +950,22 @@ function trocarAba(k){
   if(a&&b)anima($("abas").querySelector("[aria-selected=true]"),{transform:`translate(${a.left-b.left}px,${a.bottom-b.bottom}px) scaleX(${a.width/b.width})`},320,{pseudoElement:"::after"});
   entrar({opacity:0,transform:`translateX(${dir*28}px)`});
 }
-function voltarAba(){const k=location.hash.slice(1)||ORDEM_ABAS[0];if(k!==ativa&&ORDEM_ABAS.includes(k)){["janela","guia"].forEach(i=>{if($(i).open)$(i).close()});ativa=k;tudo()}}
+// refazer a mesma aba não pode fechar o que a pessoa abriu, tirar o foco nem mexer na rolagem
+let telaDe="";
+function manter(f){
+  const el=$("ramo"),rot=x=>x.textContent.replace(/\d/g,""),itens=()=>[...el.querySelectorAll("button,a,summary")],mesma=telaDe===conta+ativa&&["minha","carteira","simulacoes"].includes(ativa);telaDe=conta+ativa;
+  if(!mesma)return f();
+  const foco=el.contains(document.activeElement)?document.activeElement:null,nome=foco&&rot(foco),vez=foco?itens().filter(x=>rot(x)===nome).indexOf(foco):-1,abertos=[...el.querySelectorAll("details[open]>summary")].map(rot),y=scrollY;
+  f();
+  el.querySelectorAll("details>summary").forEach(s=>{if(abertos.includes(rot(s)))s.parentNode.open=true});
+  if(vez>=0)itens().filter(x=>rot(x)===nome)[vez]?.focus({preventScroll:true});
+  if(scrollY!==y)scrollTo(0,y);
+}
+function voltarAba(){
+  const k=location.hash.slice(1)||ORDEM_ABAS[0];if(k===ativa||!ORDEM_ABAS.includes(k))return;
+  const abertas=["janela","guia"].filter(i=>$(i).open);
+  if(abertas.length){abertas.forEach(i=>$(i).close());return history.pushState(null,"","#"+ativa)}  // com janela aberta, Voltar só fecha a janela
+  ativa=k;tudo()}
 // Abertura: uma vez por visita. Monta a arca, espera os dados e abre a tela pela linha d'água.
 let abrindo=false,abriu=false;try{abriu=!!sessionStorage.getItem("ark.abriu")}catch(e){}
 function abertura(){
@@ -1010,27 +1035,19 @@ function tudo(){
   const topo=["minha","carteira",...(mercados.length?[ultimoMercado]:[]),...chaves.slice(chaves.indexOf("simulacoes"))],noMercado=mercados.includes(ativa);
   topo.forEach(k=>ab.append(mercados.includes(k)?aba("mercados",noMercado,k,topo,"Mercados"):aba(k,k===ativa,k,topo,NOME[k])));
   $("sub").hidden=!noMercado;$("sub").replaceChildren(...(noMercado?mercados.map(k=>{const r=E.ramos[k];return aba(k,k===ativa,k,mercados,r.nome,h("small",null,r.ativos.length?resumoAba(k,r):(viva(situ(r.fonte))?"nenhum ativo agora":"aguardando coleta")))}):[]));
-  if(ativa==="minha")minha();else if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){if(nuvem())treino();else sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}
-  saude();desenhado=chaveTela();
+  manter(()=>{if(ativa==="minha")minha();else if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){if(nuvem())treino();else sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}});
+  $("cerebro").hidden=!!E.publico;saude();desenhado=chaveTela();
   if(foco&&$(foco))$(foco).focus();
 }
 // Guia do primeiro acesso: abre sozinho uma vez por aparelho e fica no botão "Como usar"
 const chip=(s,t)=>h("span","sinal "+s,null,h("i",null,FORMA[s]),t||s),li=(a,b)=>h("li",null,null,typeof a==="string"?h("b",null,a):a,h("span",null,b)),um=t=>h("li","um",t),pg=t=>h("p",null,t);
-const resumoTeste=()=>regra30()||"Essa regra ainda está em teste.";
+const resumoTeste=()=>regra30()||"Essa regra ainda não provou que funciona.";
 const GUIA=[
   ["O que é a ARK",()=>[pg("A ARK lê moedas e ações várias vezes por dia e mostra o que encontrou. Ela não manda aviso para você: abra quando quiser ver."),pg("Ela não compra nem vende nada. Quem decide é sempre você.")]],
-  ["Monte a sua área",()=>[pg("Em Início, responda seis perguntas. A ARK diz o seu perfil e por quê, e guarda os seus limites."),pg("Traga o que você já tem: um por um, ou a planilha da B3 de uma vez. A ARK avisa o que passou do seu limite e qual empresa sua está no prejuízo."),pg("Na busca do topo, procure qualquer empresa pelo nome, como Cemig ou Apple. Toque em Comprar para escolher a corretora.")]],
+  ["Monte a sua área",()=>[pg("Em Início, responda seis perguntas. A ARK diz o seu perfil e por quê, e guarda os seus limites."),pg("Traga o que você já tem: um por um, ou a planilha da B3 de uma vez. A ARK avisa o que passou do seu limite e qual empresa sua está no prejuízo."),pg("A ARK nunca pede a senha nem as palavras secretas da sua carteira. Se alguém pedir, é golpe."),pg("Na busca do topo, procure qualquer empresa pelo nome, como Cemig ou Apple. Toque em Comprar para escolher a corretora.")]],
   ["Confira antes de comprar",()=>[pg("Alguém te mandou uma memecoin? Cole o endereço na busca do topo."),pg("A ARK mostra na hora quanto há no caixa, se alguém está negociando e se ela já viu sinal de golpe."),pg("Toque em Acompanhar e, quando voltar, veja o que mudou. Em Compartilhar, mande o resultado para um amigo: ele abre sem ter conta.")]],
-  ["O que ela olha",()=>[h("ul",null,null,li("Memecoins","Moedas de internet, nascidas de piadas e modas. Podem dobrar em uma hora e sumir na seguinte."),
-    li("Ações EUA","Partes de empresas grandes, como Apple e Amazon. Quem tem uma ação é dono de uma fração da empresa."),li("B3","O mesmo, na bolsa brasileira: Petrobras, Vale, Itaú."))]],
-  ["O que cada etiqueta diz",()=>[h("ul",null,null,li(chip("COMPRAR"),"Passou em tudo o que a ARK exige. A regra está em teste e manda vender em 1 hora."),li(chip("COMPRAR","ALTA"),"Só em ações: o preço vem subindo. Ainda não é motivo para comprar."),
-    li(chip("AGUARDAR"),"Não é hora de entrar."),li(chip("EVITAR"),"Tem sinais de golpe. Fique longe."),li("sem sinal","A regra não achou nada nessa ação."))]],
-  ["O que a ARK exige de uma memecoin",()=>[pg("Só quando tudo isto é verdade ao mesmo tempo:"),h("ul",null,null,um("Nenhum sinal de golpe nas primeiras compras."),um("Pelo menos 100 negociações: tem movimento de verdade."),
-    um("US$ 30 mil ou mais no caixa da moeda. Com menos, poucas vendas derrubam o preço.")),pg("Sinal de golpe é, por exemplo, poucas pessoas comprarem quase tudo no começo, ou muitas pagarem o mesmo valor, como robôs. "+resumoTeste())]],
-  ["O que faz uma ação ficar em ALTA",()=>[h("ul",null,null,um("O preço está acima da média dos últimos 20 e dos últimos 50 dias de bolsa. Ou seja: vem subindo."),um("O RSI está entre 40 e 60. Ele é um termômetro de 0 a 100: perto de 0 está frio, perto de 100 está quente demais.")),
-    pg("Se faltar alguma coisa, o card diz o quê. Testamos essa regra em 19 anos de bolsa: ela não ganhou da média do mercado. Por isso o card diz ALTA, e não COMPRAR.")]],
-  ["Como saber se ela acerta",()=>[pg("Em “quanto acerta”, o card mostra a nota da ARK: de todos os avisos iguais, quantos se confirmaram."),pg("Ao lado vem o que acontece mesmo sem aviso. Se o aviso não passa desse número, ainda não ajuda a escolher, e o card diz isso.")]],
-  ["Veja se você está ganhando",()=>[pg("Na aba Carteira, anote quanto pagou e quanto recebeu. A ARK faz a conta de ganho e perda, em reais."),pg("Só anote. A ARK nunca pede a senha nem as palavras secretas da sua carteira. Se alguém pedir, é golpe.")]],
+  ["O que a ARK exige e o que cada etiqueta diz",()=>[pg("De uma memecoin, tudo isto ao mesmo tempo: nenhum sinal de golpe nas primeiras compras, 100 negociações ou mais e US$ 30 mil ou mais no caixa. Com menos, poucas vendas derrubam o preço."),h("ul",null,null,li(chip("COMPRAR"),"Passou em tudo o que a ARK exige. A regra manda vender em 1 hora e ainda não provou que funciona."),li(chip("COMPRAR","ALTA"),"Só em ações: o preço vem subindo. Em 19 anos de bolsa, essa regra não ganhou da média do mercado: não é motivo para comprar."),
+    li(chip("AGUARDAR"),"Não é hora de entrar."),li(chip("EVITAR"),"Tem sinais de golpe. Fique longe."),li("sem sinal","A regra não achou nada nessa ação.")),pg(resumoTeste())]],
   ["Treine sem arriscar dinheiro",()=>[pg("Na aba Treino, você recebe 1.000 fictícios, em real ou em dólar, para comprar e vender com preço de verdade."),pg("Escreva o motivo de cada compra. Depois, o diário mostra o que deu certo e o que não deu."),...calculadora("valor-guia",{liq_usd:15000},"memecoins")]],
 ];
 const PRIMEIROS=3;  // a primeira visita vê só estes; o resto fica em "Como usar"

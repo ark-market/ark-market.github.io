@@ -50,13 +50,16 @@ const reaisB=(v,e)=>{const a=Math.abs(v),[d,u]=a>=1e9?[1e9," bi"]:a>=1e6?[1e6," 
 const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const mesDe=d=>MESES[+d.slice(5,7)-1],diaBr=d=>d.split("-").reverse().join("/");
 // "R$ 100,00 por ano" não: porcentagem só entre dois números positivos; com prejuízo no meio, os dois valores aparecem
-function compara(v,a,era,e){
+function compara(v,a,era,e,que="lucro de "){
   if(a==null)return "";
   if(!(v>0&&a>0))return "; "+era+", "+(a<0?"prejuízo":"lucro")+" de "+reaisB(a,e);
   const g=v/a-1;
+  if(g<-.9)return "; "+era+", "+que+reaisB(a,e);  // "100% a menos" com lucro positivo não diz nada
   return Math.abs(g)<.01?", quase o mesmo que "+era:g>=2?", "+(v/a).toLocaleString("pt-BR",{maximumFractionDigits:1})+" vezes o valor "+era:", "+pct(Math.abs(g),0)+(g>0?" a mais":" a menos")+" que "+era;
 }
 const lucroTxt=(v,e)=>(v<0?"Prejuízo de ":"Lucro de ")+reaisB(v,e);
+// empresa dos EUA que dá lucro e compra as próprias ações fica com patrimônio negativo sem estar quebrada (McDonald's, Philip Morris)
+const recompra=e=>!!e.us&&e.ano?.luc>0&&!(e.parcial?.luc<0);
 // [cor, frase]. Cor só onde o fato é bom ou ruim por si: lucro ou prejuízo, subiu ou caiu
 function fatos(e,setores={}){
   const a=e.ano,p=e.parcial,l=[],cor=(v,b)=>v<0?"neg":b==null||Math.abs(v-b)<.01*Math.abs(b)?"sec":v>b?"pos":"neg";
@@ -71,17 +74,17 @@ function fatos(e,setores={}){
   }
   if(e.hist?.length>2){const n=e.hist.filter(x=>x[1]>0).length,t=e.hist.length;
     l.push([n===t?"pos":n<t/2?"neg":"sec",(n===t?"Deu lucro em todos os últimos "+t+" anos":n?"Deu lucro em "+n+" dos últimos "+t+" anos":"Não deu lucro em nenhum dos últimos "+t+" anos")+": "+e.hist.map(([y,v])=>y+", "+(v<0?"prejuízo de ":"")+reaisB(v,e)).join("; ")+"."])}
-  if(a?.rec>0&&a.rec0>0){const g=a.rec/a.rec0-1;l.push([Math.abs(g)<.01?"sec":g>0?"pos":"neg",(a.comum?"Vendeu ":"Teve receita de ")+reaisB(a.rec,e)+compara(a.rec,a.rec0,"no ano anterior",e)+"."])}
-  if(a?.dist>0&&a.luc>0)l.push(["sec",(e.us?"Pagou ":"Destinou ")+reaisB(a.dist,e)+(e.us?" em dividendos, ":" aos acionistas, ")+pct(a.dist/a.luc,0)+" do lucro do ano."]);
+  if(a?.rec>0&&a.rec0>0){const g=a.rec/a.rec0-1;l.push([Math.abs(g)<.01?"sec":g>0?"pos":"neg",(a.comum?"Vendeu ":"Teve receita de ")+reaisB(a.rec,e)+compara(a.rec,a.rec0,"no ano anterior",e,"")+"."])}
+  if(a?.dist>0&&a.luc>0)l.push(["sec",(e.us?"Pagou ":"Destinou ")+reaisB(a.dist,e)+(e.us?" em dividendos":" aos acionistas")+(a.dist>2*a.luc?", bem mais que o lucro do ano, de "+reaisB(a.luc,e)+".":", "+pct(a.dist/a.luc,0)+" do lucro do ano.")]);
   const u=p?.dv!=null&&p.cx!=null?p:a;
   if(u?.dv!=null&&u.cx!=null){
     const d=u.dv-u.cx,anos=a?.ebit>0?d/a.ebit:null;
-    l.push([!e.us&&d>0&&(anos==null||anos>4)?"neg":"sec","Em "+diaBr(u.fim)+", devia "+reaisB(u.dv,e)+(e.us?" em dívidas de longo prazo":" em empréstimos")+" e tinha "+reaisB(u.cx,e)+" em caixa"+(d<=0?e.us?": o caixa cobre essa parte.":": o caixa cobre a dívida.":anos==null?".":anos<.1?": falta pouco para o caixa cobrir.":": o que falta equivale a "+anos.toLocaleString("pt-BR",{maximumFractionDigits:1})+(anos<1.95?" ano":" anos")+" do resultado da operação.")]);
+    l.push([!e.us&&d>0&&(anos==null||anos>4)?"neg":"sec","Em "+diaBr(u.fim)+", devia "+reaisB(u.dv,e)+(e.us?" em dívidas de longo prazo":" em empréstimos")+" e tinha "+reaisB(u.cx,e)+" em caixa"+(d<=0?e.us?": o caixa cobre essa parte.":": o caixa cobre a dívida.":anos==null?".":anos<.1?": falta pouco para o caixa cobrir.":": o que falta equivale a "+anos.toLocaleString("pt-BR",{maximumFractionDigits:1})+(anos<1.95?" ano":" anos")+" do que a operação rende.")]);
   }
   const pl=(p||a)?.pl;
-  if(pl<0)l.push(["neg","Deve mais do que tem: patrimônio negativo em "+reaisB(pl,e)+"."]);
+  if(pl<0)l.push(recompra(e)?["sec","O patrimônio contábil está negativo em "+reaisB(pl,e)+". Em empresa com lucro, pode vir de recompra de ações."]:["neg","Deve mais do que tem: patrimônio negativo em "+reaisB(pl,e)+"."]);
   const s=setores[e.s];
-  if(s&&a?.comum&&a.rec>=a.luc&&a.luc>0){const m=a.luc/a.rec;l.push([Math.abs(m-s[0])<.01?"sec":m>s[0]?"pos":"neg","De cada "+cifrao(e)+"100 em vendas, sobraram "+cifrao(e)+Math.round(m*100)+" de lucro. No meio das "+s[1]+" empresas do setor, "+(s[0]<0?"faltaram":"sobraram")+" "+cifrao(e)+Math.abs(Math.round(s[0]*100))+"."])}
+  if(s&&a?.comum&&a.rec>=a.luc&&a.luc>0){const m=a.luc/a.rec;l.push([Math.abs(m-s[0])<.01?"sec":m>s[0]?"pos":"neg","De cada "+cifrao(e)+"100 em vendas, sobraram "+cifrao(e)+Math.round(m*100)+" de lucro. Metade das "+s[1]+" empresas do setor "+(s[0]<0?"perdeu mais de ":"ficou com menos de ")+cifrao(e)+Math.abs(Math.round(s[0]*100))+"."])}
   return l;
 }
 
@@ -129,14 +132,15 @@ async function mudarPerfil(f){
   if(de_quem===conta&&ativa==="minha")minha();
 }
 // a sessão acabou: quem entrar depois na mesma aba não vê a busca nem a visita de quem saiu
-function esquecerPerfil(){rascunho=null;$("b-t").value="";$("achou").hidden=true;empTodas=false;perfilErro="";perfilLido=-1;semTabela=false;perfilIndo=null;vistoAntes=null}
+function esquecerPerfil(){rascunho=null;$("b-t").value="";$("achou").hidden=true;$("achou").replaceChildren();empTodas=false;perfilErro="";perfilLido=-1;semTabela=false;perfilIndo=null;vistoAntes=null}
 
 // ---------- telas ----------
-let empIndo=null,empTodas=false;
+let empIndo=null,euaIndo=null,empTodas=false;
 const EMP=()=>window.EMPRESAS_B3;
 const trazer=a=>new Promise(ok=>{const s=h("script");s.src=a+"?d="+new Date().toISOString().slice(0,10);s.onload=()=>ok(true);s.onerror=()=>ok(false);document.head.append(s)});
 // a lista dos EUA é grande e vem depois: se falhar, a brasileira continua valendo
-const lerEmpresas=()=>EMP()?Promise.resolve(true):empIndo||(empIndo=trazer("empresas-b3.js").then(()=>{const v=!!EMP();if(!v)empIndo=null;else trazer("empresas-eua.js").then(()=>{if(EUA()){EUA().empresas.forEach(e=>{e.us=true});procurarNoTopo();if(ativa==="minha"&&!$("janela").open)minha()}});return v}));
+const lerEmpresas=()=>EMP()?Promise.resolve(true):empIndo||(empIndo=trazer("empresas-b3.js").then(()=>{const v=!!EMP();if(!v)empIndo=null;else euaIndo=trazer("empresas-eua.js").then(()=>{if(EUA()){EUA().empresas.forEach(e=>{e.us=true});procurarNoTopo();if(ativa==="minha"&&!$("janela").open)minha()}});return v}));
+const lerEUA=()=>lerEmpresas().then(()=>euaIndo);
 const nomeEmp=e=>{const n=e.f&&e.f.length>1?e.f:e.n;return n.replace(/\s*[-–]?\s*\b(S\.?\s?\/?A\.?|SA)$/i,"").trim()||n};
 const EUA=()=>window.EMPRESAS_EUA,todas=()=>[...(EMP()?.empresas||[]),...(EUA()?.empresas||[])];
 const empresasDe=m=>(m==="b3"?EMP():m==="acoes_eua"?EUA():null)?.empresas||[];
@@ -162,8 +166,8 @@ function lerCodigo(t,merc,sim=""){
 }
 const tipoCod=c=>/[A-Z0-9]{4}3$/.test(c)?" ordinária":/^[A-Z0-9]{4}[4-8]$/.test(c)?" preferencial":/^[A-Z0-9]{4}11$/.test(c)?" unit":"";
 // o nome do ativo abre a ficha em qualquer lista; sem ficha, abre o gráfico
-const fichaDe=(ativo,merc,mint)=>mint?conferir(mint):lerEmpresas().then(()=>{const e=porCodigo(String(ativo).replace(".","-"));if(e)empresa(e);else janela(ativo,h("p",null,"A ARK não tem o balanço de "+ativo+"."),moldura({simbolo:ativo},merc)||"")});
-const nomeAtivo=(txt,p)=>{if(!p.mint&&p.mercado!=="b3"&&p.mercado!=="acoes_eua")return txt;const b=h("button","lk",txt);b.type="button";b.onclick=()=>fichaDe(p.ativo,p.mercado,p.mint);return b};
+const fichaDe=(ativo,merc,mint)=>merc==="cripto"?abreCompra({simbolo:ativo},merc):mint&&merc==="memecoins"?conferir(mint):depois(merc==="acoes_eua"?lerEUA():lerEmpresas(),()=>{const e=porCodigo(String(ativo).replace(".","-"));if(e)empresa(e);else janela(ativo,h("p",null,"A ARK não tem o balanço de "+ativo+"."),moldura({simbolo:ativo},merc)||"")});
+const nomeAtivo=(txt,p)=>{if(!mintDe(p)&&p.mercado!=="b3"&&p.mercado!=="acoes_eua")return txt;const b=h("button","lk",txt);b.type="button";b.onclick=()=>fichaDe(p.ativo,p.mercado,p.mint);return b};
 function linhaEmp(e){
   const b=h("button","lk",nomeEmp(e)),l=fatos(e),f=e.parcial&&e.ano&&e.parcial.fim>e.ano.fim?l[1]:l[0],bc=botaoCompra({simbolo:codDe(e)},e.us?"acoes_eua":"b3","lk cp");b.type="button";b.onclick=()=>{fecharBusca();empresa(e)};  // o período mais novo, como no aviso
   return h("li","emp",null,b,h("span","sec",e.c.join(", ")+(e.s?" · "+e.s:"")),...(f?[h("span","fato "+f[0],f[1])]:[]),...(bc?[bc]:[]),...(e.hist?.length>2?[mini(e.hist)]:[]));
@@ -175,7 +179,7 @@ function numeros(e){
     const per=a.ini.endsWith("-01-01")&&a.fim.endsWith("-12-31")?"em "+a.fim.slice(0,4):"12 meses até "+diaBr(a.fim);
     if(a.luc!=null)l.push([a.luc<0?"Prejuízo":"Lucro",reaisB(a.luc,e),per,a.luc<0?"neg":""]);
     if(a.rec>0)l.push([a.comum?"Vendas":"Receita",reaisB(a.rec,e),per,""]);
-    if(a.dist>0&&a.luc>0)l.push(["Aos acionistas",pct(a.dist/a.luc,0),"do lucro, "+per,""]);  // margem e setor ficam na frase: 4 cabem numa linha
+    if(a.dist>0&&a.luc>0)l.push(a.dist>2*a.luc?["Aos acionistas",reaisB(a.dist,e),per,""]:["Aos acionistas",pct(a.dist/a.luc,0),"do lucro, "+per,""]);  // margem e setor ficam na frase: 4 cabem numa linha
   }
   if(u?.dv!=null&&u.cx!=null)l.splice(Math.min(2,l.length),0,u.dv>u.cx?[e.us?"Dívida longa menos caixa":"Dívida menos caixa",reaisB(u.dv-u.cx,e),"em "+diaBr(u.fim),""]:[e.us?"Caixa cobre a dívida longa":"Caixa cobre a dívida","sobram "+reaisB(u.cx-u.dv,e),"em "+diaBr(u.fim),""]);
   return l;
@@ -204,7 +208,7 @@ function empresa(e){
   const rotSeg=()=>seg()?"Parar de seguir":"Seguir",b=botao(rotSeg(),"",()=>{const tem=seg(),p=lerPerfil();
     if(!tem&&p.segue.length>=MAX_EMPRESAS){b.textContent="Você já segue "+MAX_EMPRESAS;return}
     b.disabled=true;mudarPerfil(p=>{p.segue=tem?p.segue.filter(x=>!e.c.includes(x)):[c,...p.segue]}).then(()=>{b.disabled=false;b.textContent=seg()!==tem?rotSeg():perfilErro});});
-  const u=e.parcial||e.ano,graf=e.x||e.us&&!e.b?null:moldura({simbolo:c.replace("-","."),bolsa:e.b},merc);  // x: nenhum código negocia hoje
+  const u=e.parcial||e.ano,graf=e.x||e.us&&!e.b?null:moldura({simbolo:c,bolsa:e.b},merc);  // x: nenhum código negocia hoje
   const n=numeros(e),docs=e.docs||[],lista=h("ul","alertas",null,...docs.slice(0,5).map(d=>itemDe(e,d)));
   const todos=docs.length>5?botao("Ver os "+docs.length+" comunicados","",()=>{lista.replaceChildren(...docs.map(d=>itemDe(e,d)));todos.remove()}):null;
   janela(nomeEmp(e),h("p","nota",[e.c.join(", "),e.s,e.l].filter(Boolean).join(" · ")),h("div","acoes",null,...[botaoCompra({simbolo:c},merc,"btn sim compra"),b,nuvem()&&botao("Já tenho","",()=>anotar({mercado:merc,ativo:c}))].filter(Boolean)),
@@ -216,13 +220,16 @@ function empresa(e){
     ...(e.us&&e.prox>=new Date(agoraMs()).toISOString().slice(0,10)?[h("p",null,"O próximo resultado costuma sair por volta de "+diaBr(e.prox)+". É uma estimativa pela data do ano passado.")]:[]),
     h("p","nota",(e.us?"Balanços e comunicados: SEC, a comissão de valores dos EUA, lidos em "+diaBr(EUA().gerado):"Balanços e comunicados: dados abertos da CVM, lidos em "+diaBr(EMP().gerado))+(u?". Contas até "+diaBr(u.fim):"")+". Gráfico: TradingView, com atraso."));
 }
+// moedas que a ARK leu, pelo começo do nome
+const moedasLidas=t=>{const r=ramoDe("memecoins"),visto=new Set(),q=semAcento(t.replace(/^\$/,""));return !q?[]:[...(r?.ativos||[]),...(r?.leituras||[])].filter(a=>B58.test(a.mint||"")&&!visto.has(a.mint)&&visto.add(a.mint)&&semAcento(String(a.simbolo||"").replace(/^\$/,"")).startsWith(q))};
 // a busca mora no topo e não é refeita com a tela: quem digita não perde o foco
 function procurarNoTopo(){
   const i=$("b-t"),out=$("achou"),t=i.value.trim();if(!t||window.LOGIN){out.hidden=true;return []}
   if(!EMP()){out.hidden=false;out.replaceChildren(h("p","sec","Carregando as empresas"));lerEmpresas().then(ok=>{if(ok)procurarNoTopo();else out.replaceChildren(h("p",null,"A lista não carregou. Tente de novo em um minuto."))});return []}
-  const mint=endereco(t),moedas=(ramoDe("memecoins")?.ativos||[]).filter(a=>B58.test(a.mint||"")&&t.length>1&&semAcento(a.simbolo).startsWith(semAcento(t.replace(/^\$/,"")))).slice(0,3),r=mint?[]:procurar(t,todas());
+  const mint=endereco(t),moedas=t.length>1?moedasLidas(t).slice(0,3):[],cr=nomeCripto(t),cod=t.toUpperCase(),r=mint?[]:procurar(t,todas());
   const abre=(m,txt,det)=>{const b=h("button","lk",txt);b.type="button";b.onclick=()=>{fecharBusca();conferir(m)};return h("li","emp",null,b,h("span","sec",det))};
-  const itens=[...(mint?[abre(mint,"Conferir esta moeda","memecoin")]:[]),...r.slice(0,8).map(linhaEmp),...moedas.map(a=>abre(a.mint,a.simbolo,"memecoin que a ARK leu"))];
+  const solto=(txt,det,a,k)=>{const b=h("button","lk",txt);b.type="button";b.onclick=()=>{fecharBusca();abreCompra(a,k)};return h("li","emp",null,b,h("span","sec",det))};
+  const itens=[...(Object.hasOwn(CRIPTOS,cr)?[solto(cr,"cripto, com preço de agora",{simbolo:cr},"cripto")]:[]),...(/^[A-Z][A-Z0-9]{3}(11|3[2-59])$/.test(cod)&&!r.some(e=>e.c.includes(cod))?[solto(cod,cod.endsWith("11")?"fundo da bolsa brasileira":"empresa de fora, pela B3",{simbolo:cod},"b3")]:[]),...(mint?[abre(mint,"Conferir esta moeda","memecoin")]:[]),...r.slice(0,8).map(linhaEmp),...moedas.map(a=>abre(a.mint,comFim(a.simbolo,a.mint),"memecoin que a ARK leu"))];
   out.hidden=false;out.replaceChildren(...(itens.length?[h("ul","alertas",null,...itens)]:[h("p",null,"Nada com esse nome. Procure pelo nome da empresa, pelo código ou cole o endereço da moeda.")]),...(r.length>8?[h("p","nota","Mais "+(r.length-8)+". Escreva mais para achar a sua.")]:[]));
   return mint?[{mint}]:r;
 }
@@ -230,7 +237,7 @@ const fecharBusca=()=>{$("achou").hidden=true};
 function ligarBusca(){
   const f=$("busca"),i=$("b-t");let espera;
   i.oninput=()=>{clearTimeout(espera);espera=setTimeout(procurarNoTopo,120)};i.onfocus=()=>{lerEmpresas();if(i.value.trim())procurarNoTopo()};
-  f.onsubmit=e=>{e.preventDefault();const r=procurarNoTopo()[0];if(!r)return;fecharBusca();if(r.mint)conferir(r.mint);else empresa(r)};
+  f.onsubmit=e=>{e.preventDefault();procurarNoTopo();if(!$("achou").hidden)$("achou").querySelector("button.lk")?.click()};  // Enter abre o primeiro da lista, seja o que for
   f.onkeydown=e=>{if(e.key==="Escape"){fecharBusca();i.focus()}};
   document.addEventListener("click",e=>{if(!f.contains(e.target))fecharBusca()});
 }
@@ -246,7 +253,7 @@ function minha(){
   if(nuvem()&&perfilLido!==conta&&!perfilIndo){const antes=JSON.stringify(lerPerfil());buscarPerfil().then(ok=>{if(ok&&ativa==="minha"&&(JSON.stringify(lerPerfil())!==antes||vistoAntes===null))minha()})}
   if(nuvem()&&!OPS&&!opsErro)lerOps().then(()=>{if(ativa==="minha")minha()});
   const p=lerPerfil(),q=enquadrar(p),hoje=new Date(agoraMs()).toISOString().slice(0,10),pos=calcular(OPS||[]),abertas=pos.filter(x=>x.qtd);
-  if(abertas.length)lerPrecos(pos).then(novo=>{if(novo&&ativa==="minha"&&!$("janela").open)minha()});
+  if(abertas.length)lerPrecos(pos).then(novo=>{if(novo&&ativa==="minha"&&!$("janela").open)tudo()});
   if(vistoAntes===null&&(!nuvem()||perfilLido===conta)){vistoAntes=p.visto;if(p.visto!==hoje&&temPerfil())gravarPerfil({...p,visto:hoje})}  // a visita de hoje compara com a anterior
   const empresaDe=x=>x.mercado==="b3"||x.mercado==="acoes_eua"?porCodigo(String(x.ativo).replace(".","-")):null;
   const minhas=[...new Set([...p.segue.map(porCodigo),...abertas.map(empresaDe)].filter(Boolean))];
@@ -257,7 +264,7 @@ function minha(){
   if(abertas.length){
     el.replaceChildren(h("h1",null,din(total)),h("p","fonte",null,"em "+abertas.length+(abertas.length>1?" investimentos":" investimento")+(t.semPreco?", "+t.semPreco+" pelo valor pago":"")+(t.semPreco<t.abertas?" · ":""),...(t.semPreco<t.abertas?[ganho(t.naMao,!t.semPreco&&t.custoMedido>0?t.naMao/t.custoMedido:null),t.semPreco?" em "+(t.abertas-t.semPreco)+" com preço de hoje":""]:[])),
       h("div","acoes",null,botao("Adicionar investimento","sim",()=>anotar()),botao("Ver a carteira","",()=>trocarAba("carteira"))));
-  }else el.replaceChildren(h("h1",null,"A sua área"),h("p","fonte","Diga como você investe e traga o que já tem. A ARK passa a olhar a sua carteira com as suas regras."));
+  }else el.replaceChildren(h("h1",null,"A sua área"),h("p","fonte","A ARK mostra o risco antes de você comprar: sinal de golpe em memecoin, balanço de empresa e o que passa do seu limite."));
 
   // 2. o que pede atenção | o perfil
   const lidas=abertas.filter(x=>{const e=empresaDe(x);return (e?.parcial||e?.ano)?.luc!=null}).length,duas=h("div","duas"),ach=achados(p,q,pos,valorDe,empresaDe);
@@ -289,7 +296,7 @@ function minha(){
     [["Bolsa brasileira",EMP().empresas],["Estados Unidos",EUA()?.empresas||[]]].forEach(([nome,lista])=>{
       if(!lista.length||nome!=="Bolsa brasileira"&&ob===OBJETIVO.calma)return;  // o balanço dos EUA não traz o resultado da operação
       const r=lista.filter(e=>(!p.setores.length||p.setores.includes(e.s))&&(!ob||ob[2](e)));
-      s.append(h("h3",null,nome+": "+(r.length?r.length+(r.length>1?" empresas":" empresa"):"nenhuma hoje")),...(r.length?[h("ul","alertas",null,...r.slice(0,empTodas?50:4).map(linhaEmp))]:[]),...(empTodas&&r.length>50?[h("p","nota","As 50 que mais vendem.")]:[]));
+      s.append(h("h3",null,nome+": "+(r.length?r.length+(r.length>1?" empresas":" empresa"):"nenhuma hoje")),...(r.length?[h("ul","alertas",null,...r.slice(0,empTodas?50:2).map(linhaEmp))]:[]),...(empTodas&&r.length>50?[h("p","nota","As 50 que mais vendem.")]:[]));
     });
     s.append(botao(empTodas?"Mostrar menos":"Mostrar mais","",()=>{empTodas=!empTodas;minha()}),h("p","nota","Da que mais vende para a que menos vende. É um filtro de balanço, não uma indicação de compra."));
   }else s.append(h("ul","alertas",null,...EMP().empresas.slice(0,6).map(linhaEmp)));
