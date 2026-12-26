@@ -31,33 +31,34 @@ if(volta.has("access_token")||volta.has("error_description"))history.replaceStat
 
 const css=(el,s)=>{el.style.cssText=s;return el};
 const el=(tag,s,txt)=>{const e=css(document.createElement(tag),s);if(txt)e.textContent=txt;return e};
-// Mesmo sistema visual do app: preto, cromo, aço, cantos retos, Saira, escala 4/8/12/16/24/32 e a marca do cabeçalho.
-const tela=el("div","position:fixed;inset:0;z-index:9999;background:#000;color:#e6e8eb;font:16px/1.5 Saira,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;gap:32px;padding:24px;text-align:left");
-const titulo=el("div","display:flex;align-items:center;gap:12px;line-height:1.1");
-const logo=el("img","width:72px;height:72px");logo.src="marca/ark-simbolo.svg";logo.alt="";
-// a arca balança devagar, como na água
-if(!matchMedia("(prefers-reduced-motion:reduce)").matches)logo.animate([{transform:"rotate(-2.5deg)"},{transform:"rotate(2.5deg) translateY(2px)"}],{duration:3200,direction:"alternate",iterations:Infinity,easing:"ease-in-out"});
-const mar=el("div","width:min(320px,100%);height:12px;margin:-16px 0 -12px;background:url(marca/onda.svg) repeat-x");
-if(!matchMedia("(prefers-reduced-motion:reduce)").matches)mar.animate([{backgroundPositionX:"0"},{backgroundPositionX:"-240px"}],{duration:9000,iterations:Infinity});
+// Mesmo sistema visual do app: noite, cromo, aço, cantos retos, Saira, escala 4/8/12/16/24/32 e a marca do cabeçalho.
+// a cena (scripts/cena_arca.py) fica à direita do formulário no computador e acima dele no celular; o painel técnico também usa esta tela, por isso o estilo mora aqui
+const tela=el("div","position:fixed;inset:0;z-index:9999;color:#e6e8eb;font:16px/1.5 Saira,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:safe center;overflow:auto;text-align:left");tela.className="entrada";
+const estilo=el("style","",`.entrada{align-items:flex-start;gap:24px;padding:32px max(32px,calc(50vw - 540px));background:linear-gradient(90deg,#0b0d11 26%,rgba(11,13,17,.86) 40%,transparent 66%),url(marca/arca-larga.jpg) 92% 50%/cover no-repeat #0b0d11}
+.entrada input::placeholder{color:#8b929d;opacity:1}.entrada button{transition:background-color .2s,border-color .2s,color .2s}.entrada button:hover{border-color:#a3aab4!important}.entrada :focus-visible{outline:2px solid #e6e8eb;outline-offset:2px}
+@media (max-width:760px),(max-width:1000px) and (orientation:portrait){.entrada{align-items:center;justify-content:flex-start!important;gap:20px;padding:236px 24px 32px;background:linear-gradient(rgba(11,13,17,0) 176px,#0b0d11 268px) local,url(marca/arca-alta.jpg) 50% -36px/max(100%,380px) auto no-repeat local #0b0d11}.entrada img{display:none}}
+@media (min-width:761px) and (max-width:1000px) and (orientation:portrait){.entrada{padding-top:300px;background:linear-gradient(rgba(11,13,17,0) 220px,#0b0d11 290px) local,url(marca/arca-faixa.jpg) 78% 0/auto 290px no-repeat local #0b0d11}}`);
+const titulo=el("div","width:min(360px,100%);display:flex;align-items:center;gap:12px;line-height:1.1");
+const logo=el("img","width:52px;height:52px");logo.src="marca/ark-simbolo.svg";logo.alt="";
 const nome=el("div","");
 nome.append(el("b","display:block;font-size:28px;font-weight:700;letter-spacing:.14em;font-variation-settings:'wdth' 118","ARK"),
-  el("small","display:block;margin-top:4px;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#9aa0a9","Market Intelligence"));
+  el("small","display:block;margin-top:4px;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#a3aab4","Market Intelligence"));
 titulo.append(logo,nome);
-const caixa=el("div","display:flex;flex-direction:column;gap:12px;width:min(320px,100%)");
-const msg=el("p","margin:0;color:#9aa0a9;font-size:14px;min-height:1.5em;text-align:center");
+const caixa=el("div","display:flex;flex-direction:column;gap:12px;width:min(360px,100%)");
+const msg=el("p","margin:0;color:#a3aab4;font-size:14px;min-height:1.5em;text-align:center");
 const form=el("form","display:flex;flex-direction:column;gap:12px;width:100%");
-const email=el("input","font:inherit;color:inherit;background:#15171a;border:1px solid #2c3036;border-radius:0;padding:0 12px;height:44px;outline-offset:2px");
+const email=el("input","font:inherit;color:inherit;background:#1e222a;border:1px solid #444c59;border-radius:0;padding:0 12px;height:48px;outline-offset:2px");
 email.type="email";email.required=true;email.placeholder="seu e-mail";email.autocomplete="email";email.setAttribute("aria-label","E-mail");
 const senha=el("input",email.style.cssText);
 senha.type="password";senha.required=true;senha.placeholder="senha";senha.autocomplete="current-password";senha.setAttribute("aria-label","Senha");
-const entrar=el("button","font:inherit;font-weight:600;letter-spacing:.04em;color:#000;background:#e6e8eb;border:0;border-radius:0;height:44px;margin-top:4px;cursor:pointer","Entrar");
+const entrar=el("button","font:inherit;font-weight:600;letter-spacing:.04em;color:#000;background:#e6e8eb;border:0;border-radius:0;height:48px;margin-top:4px;cursor:pointer","Entrar");
 entrar.type="submit";
-const oque=el("p","margin:0;color:#e6e8eb;text-align:center;max-width:320px","Acompanha memecoins, ações dos EUA e da B3 e mostra o que deu certo e o que deu errado.");
-const esqueci=el("button","font:inherit;font-size:14px;color:#9aa0a9;background:none;border:0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px","Esqueci a senha");
+const oque=el("p","margin:0;color:#e6e8eb;font-size:18px;max-width:360px","Acompanha memecoins, ações dos EUA e da B3 e mostra o que deu certo e o que deu errado.");
+const esqueci=el("button","font:inherit;font-size:14px;color:#a3aab4;background:none;border:0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px","Esqueci a senha");
 esqueci.type="button";
-const trocar=el("button","font:inherit;font-weight:600;color:#e6e8eb;background:none;border:1px solid #2c3036;border-radius:0;height:44px;cursor:pointer","Criar conta");
+const trocar=el("button","font:inherit;font-weight:600;color:#e6e8eb;background:none;border:1px solid #444c59;border-radius:0;height:48px;cursor:pointer","Criar conta");
 trocar.type="button";
-const uso=el("p","margin:0;color:#9aa0a9;font-size:14px;text-align:center","O e-mail serve só para o seu acesso.");
+const uso=el("p","margin:0;color:#a3aab4;font-size:14px;text-align:center","O e-mail serve só para o seu acesso.");
 let criando=false;
 function modo(c){criando=c;msg.textContent="";
   entrar.textContent=c?"Criar conta":"Entrar";trocar.textContent=c?"Já tenho conta":"Criar conta";
@@ -65,12 +66,12 @@ function modo(c){criando=c;msg.textContent="";
   if(c)senha.minLength=8;else senha.removeAttribute("minlength");
   esqueci.style.display=c?"none":"";uso.style.display=c?"":"none"}
 trocar.onclick=()=>{modo(!criando);email.focus()};
-form.append(email,senha,entrar,trocar,uso,esqueci);modo(false);caixa.append(form,msg);tela.append(titulo,mar,oque,caixa);
+form.append(email,senha,entrar,trocar,uso,esqueci);modo(false);caixa.append(form,msg);tela.append(estilo,titulo,oque,caixa);
 // quem ainda não tem conta confere uma moeda daqui mesmo; no painel, que não tem a janela do resultado, não aparece
-const provar=el("form","display:flex;gap:8px;width:min(320px,100%);flex-wrap:wrap"),rot=el("label","flex:1 0 100%;font-size:18px;font-weight:600;line-height:1.3","Recebeu uma moeda de alguém? Confira sem conta"),moeda=el("input",email.style.cssText+";flex:1;min-width:0"),ir=el("button",entrar.style.cssText+";margin:0;padding:0 16px","Conferir");
+const provar=el("form","display:flex;gap:8px;width:min(360px,100%);flex-wrap:wrap"),rot=el("label","flex:1 0 100%;font-size:18px;font-weight:600;line-height:1.3","Recebeu uma moeda de alguém? Confira sem conta"),moeda=el("input",email.style.cssText+";flex:1;min-width:0"),ir=el("button",entrar.style.cssText+";margin:0;padding:0 16px","Conferir");
 moeda.id="moeda-aberta";rot.htmlFor=moeda.id;moeda.placeholder="endereço ou link";moeda.autocomplete="off";moeda.spellcheck=false;ir.type="submit";
 provar.onsubmit=e=>{e.preventDefault();conferir(moeda.value)};provar.append(rot,moeda,ir);
-if(document.getElementById("janela")&&!recuperar){caixa.before(provar);entrar.style.cssText+=";color:#e6e8eb;background:none;border:1px solid #9aa0a9"}  // é o que a primeira visita quer fazer
+if(document.getElementById("janela")&&!recuperar){caixa.before(provar);entrar.style.cssText+=";color:#e6e8eb;background:none;border:1px solid #a3aab4"}  // é o que a primeira visita quer fazer
 if(recuperar){email.remove();email.required=false;esqueci.remove();trocar.remove();uso.remove();senha.placeholder="nova senha: 8 ou mais, com letra e número";senha.autocomplete="new-password";senha.minLength=8;senha.setAttribute("aria-label","Nova senha");entrar.textContent="Salvar senha"}
 
 esqueci.onclick=async()=>{
@@ -85,7 +86,7 @@ esqueci.onclick=async()=>{
 };
 // Sair e o aviso de dado velho moram no cabeçalho da página (.saude no app, .barra no painel); fixo no canto só se não houver cabeçalho
 const topo=document.querySelector("header .saude,header.barra");  // no painel, .saude também é a lista de saúde
-const sair=el("button","font:inherit;font-size:inherit;color:#9aa0a9;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;display:none","Sair");
+const sair=el("button","font:inherit;font-size:inherit;color:#a3aab4;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;display:none","Sair");
 sair.onclick=async()=>{
   const s=sessao();sair.disabled=true;
   guardar(null);localStorage.removeItem("ark.segue");localStorage.removeItem("ark.moeda");localStorage.removeItem("ark.perfil");  // só aqui: sessão vencida não apaga a lista do dono
@@ -98,7 +99,7 @@ sair.onclick=async()=>{
     }
   }catch(e){}
   location.reload()};
-if(topo&&topo.classList.contains("barra"))sair.style.cssText+=";font-size:12px;padding:0 16px;border-left:1px solid #2c3036;text-decoration:none";
+if(topo&&topo.classList.contains("barra"))sair.style.cssText+=";font-size:12px;padding:0 16px;border-left:1px solid #2a2f38;text-decoration:none";
 else if(!topo)sair.style.cssText+=";position:fixed;right:16px;bottom:16px;z-index:9998;font-size:12px";
 document.body.append(tela);(topo||document.body).append(sair);
 
@@ -156,7 +157,7 @@ window.ARK_NUVEM={quem(){return sessao()?.u},criar(){modo(true);email.focus()},a
   return r.status===401&&await renovar(sessao())?vai():r;
 }};
 
-const nota=el("div",topo?"align-self:center;padding:0 16px;font-size:12px;color:#9aa0a9":"position:fixed;left:16px;bottom:16px;z-index:9998;font-size:12px;color:#9aa0a9");
+const nota=el("div",topo?"align-self:center;padding:0 16px;font-size:12px;color:#a3aab4":"position:fixed;left:16px;bottom:16px;z-index:9998;font-size:12px;color:#a3aab4");
 nota.hidden=true;(topo||document.body).insertBefore(nota,topo?sair:null);
 function avisar(t){window.AVISO=t||"";const q=document.getElementById("s-quando");  // index: onde o app já avisa dado velho
   if(q){q.textContent=t||q.textContent;t=""}
