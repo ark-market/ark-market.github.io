@@ -87,15 +87,21 @@ const pega=u=>fetch(u,{referrerPolicy:"no-referrer",signal:AbortSignal.timeout(1
 const caixaPool=p=>{const u=p.liquidity?.usd,q=p.liquidity?.quote,k=p.priceUsd/p.priceNative;if(!["So11111111111111111111111111111111111111112","EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"].includes(p.quoteToken?.address)||!(typeof u==="number"&&u>=0))return null;return q===0?0:q>0&&k>0&&k<Infinity?Math.min(u,2*q*k):u};
 const maiorCaixa=(a,b)=>(caixaPool(b)??-1)-(caixaPool(a)??-1)||(b.liquidity?.usd||0)-(a.liquidity?.usd||0);
 // a fonte devolve o par principal de cada moeda (conferido em 22/12); se vier mais de um, vale o de maior caixa
+// COTAS[m]: preço lido; null = sem mercado, confirmado em duas consultas; ausente = não deu para saber, nunca zero
 async function lerMoedas(mints){
+  const cotar=(l,m)=>{
+    const p=l.filter(x=>x.baseToken?.address===m&&+x.priceUsd>0).sort(maiorCaixa)[0];
+    if(p)COTAS[m]={usd:+p.priceUsd,caixa:caixaPool(p)??p.liquidity?.usd??null,fora:caixaPool(p)==null&&typeof p.liquidity?.usd==="number"&&nomeLimpo(p.quoteToken?.symbol)||"",nome:nomeLimpo(p.baseToken.symbol),em:agoraMs()};
+    return !!p;
+  },faltou=[];
   for(let i=0;i<mints.length;i+=30){
     const l=await pega("https://api.dexscreener.com/tokens/v1/solana/"+mints.slice(i,i+30).join(","));
     if(!Array.isArray(l))throw 0;  // resposta estranha não é "moeda sem mercado"
-    mints.slice(i,i+30).forEach(m=>{
-      const p=l.filter(x=>x.baseToken?.address===m&&+x.priceUsd>0).sort(maiorCaixa)[0];
-      COTAS[m]=p?{usd:+p.priceUsd,caixa:caixaPool(p)??p.liquidity?.usd??null,fora:caixaPool(p)==null&&typeof p.liquidity?.usd==="number"&&nomeLimpo(p.quoteToken?.symbol)||"",nome:nomeLimpo(p.baseToken.symbol),em:agoraMs()}:null;
-    });
+    mints.slice(i,i+30).forEach(m=>{if(!cotar(l,m)&&COTAS[m]!==null){delete COTAS[m];faltou.push(m)}});
   }
+  // a lista pode vir incompleta: só a consulta da própria moeda, também sem nenhum par dela, diz que ela não tem mercado
+  await Promise.all([...new Set(faltou)].slice(0,10).map(async m=>{  // shortcut: 10 por leitura; o resto fica sem preço até a próxima, 1 minuto depois
+    try{const l=await pega("https://api.dexscreener.com/token-pairs/v1/solana/"+m);if(Array.isArray(l)&&!cotar(l,m)&&!l.some(x=>x.baseToken?.address===m))COTAS[m]=null}catch(e){}}));
 }
 async function lerDolar(){
   if(DOLAR&&Date.now()-DOLAR.em<36e5)return;
