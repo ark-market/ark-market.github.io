@@ -217,6 +217,7 @@ dialog::backdrop{animation:sombra .25s}@keyframes sombra{from{opacity:0}}
 .lk{display:inline-block;min-height:40px;padding:0;border:0;background:none;color:var(--cromo);font:inherit;font-size:var(--f1);text-decoration:underline;text-decoration-color:var(--linha);text-underline-offset:4px;cursor:pointer;white-space:nowrap}.lk:hover{text-decoration-color:var(--cromo)}
 .ativo .dobra{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--e3)}.dobra details{flex:1;min-width:0}@media (max-width:719px){.dobra .lk{margin-left:auto}}@media (min-width:720px){.ativo .dobra{justify-content:flex-start;align-items:baseline;gap:var(--e4)}.dobra details{flex:0 1 auto}.dobra .lk{order:-1;min-height:28px}}
 .conferir{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e2);margin:var(--e3) 0 var(--e5)}.conferir label{grid-column:1/-1;font-size:var(--f2)}.conferir input{min-width:0;min-height:44px;padding:0 var(--e3);font:inherit;font-size:16px;color:var(--cromo);background:var(--graf2);border:1px solid var(--linha);border-radius:0}.conferir .btn{min-height:44px}
+dialog .alertas li{display:block}.fato{display:block;padding-left:var(--e3);border-left:2px solid var(--aco)}.fato.pos,.fato.neg{color:inherit}.fato.pos{border-color:var(--verde)}.fato.neg{border-color:var(--carm)}fieldset.perfil{margin:var(--e4) 0;padding:0;border:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:0 var(--e4)}.perfil legend{margin-bottom:var(--e2);font-weight:600}.perfil label{display:flex;gap:var(--e3);align-items:flex-start;min-height:44px;padding:var(--e2) 0;cursor:pointer}.perfil input{flex:none;width:20px;height:20px;margin:2px 0 0}.perfil small{display:block;font-size:var(--f1)}
 dialog iframe{display:block;width:100%;height:240px;border:0;background:var(--graf2);color-scheme:light}.linha p{margin:var(--e4) 0 var(--e2);font-variant-numeric:tabular-nums}.linha svg{display:block;width:100%;height:120px;margin-bottom:var(--e3)}.linha polyline{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}dialog .fim{font-size:var(--f3);font-weight:600}dialog li.um small{display:block;font-size:var(--f1)}
 </style>
 </head>
@@ -236,11 +237,12 @@ dialog iframe{display:block;width:100%;height:240px;border:0;background:var(--gr
 </main>
 <dialog id="guia" aria-labelledby="g-t"></dialog>
 <dialog id="janela" aria-labelledby="j-t"></dialog>
-<script src="nuvem.js?v=2a7ad723"></script>
+<script src="nuvem.js?v=ab7e27cd"></script>
 <script src="estado.js?app=1"></script>
-<script src="carteira.js?v=24bb4bba"></script>
+<script src="carteira.js?v=c59b9312"></script>
 <script src="defesa.js?v=4add6771"></script>
 <script src="operador.js?v=850803dc"></script>
+<script src="minha.js?v=22a65be5"></script>
 <script>
 let E=window.ESTADO||null,ativa=(location.hash||"").slice(1);
 const $=id=>document.getElementById(id);
@@ -902,14 +904,15 @@ document.querySelector(".marca").onclick=ev=>{
 function tudo(){
   if(!E||!E.ramos){$("ramo").replaceChildren(h("div","vazio",null,h("b",null,"Estado indisponível"),h("span",null,"Os dados ainda não chegaram. Tente recarregar em um minuto.")));saude();return}
   vencer();
-  const chaves=[...ORDEM.filter(k=>E.ramos[k]),...Object.keys(E.ramos).filter(k=>!ORDEM.includes(k)),"carteira","simulacoes",...(OPER?["operador"]:[]),...(temDefesa()?["defesa"]:[])];
-  if(!chaves.includes(ativa))ativa=chaves[0];
+  const chaves=["minha",...ORDEM.filter(k=>E.ramos[k]),...Object.keys(E.ramos).filter(k=>!ORDEM.includes(k)),"carteira","simulacoes",...(OPER?["operador"]:[]),...(temDefesa()?["defesa"]:[])];
+  if(!chaves.includes(ativa))ativa=temPerfil()?"minha":chaves[1];  // quem já montou o perfil cai nas próprias empresas
   const foco=document.activeElement&&document.activeElement.id; // a recarga de 60 s não pode tirar o foco da aba
   const ab=$("abas");ab.replaceChildren();
   ORDEM_ABAS=chaves;
   chaves.forEach(k=>{
     const r=E.ramos[k],ab_=lerSims().filter(s=>!s.fim).length;
     const b=r?h("button",null,r.nome,h("small",null,r.ativos.length?resumoAba(k,r):(viva(situ(r.fonte))?"nenhum ativo agora":"aguardando coleta")))
+      :k==="minha"?h("button",null,"Minha área",h("small",null,"empresas da B3"))
       :k==="carteira"?h("button",null,"Minha carteira")
       :k==="operador"?h("button",null,"Operador",h("small",null,dolar(OPER.patrimonio)))
       :k==="defesa"?h("button",null,"Projeto Shadow",h("small",null,"defesa e contratos"))
@@ -919,7 +922,7 @@ function tudo(){
     b.onkeydown=e=>{const i=chaves.indexOf(k),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){trocarAba(chaves[(i+d+chaves.length)%chaves.length])}};
     ab.append(b);
   });
-  if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}
+  if(ativa==="minha")minha();else if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}
   saude();desenhado=chaveTela();
   if(foco&&$(foco))$(foco).focus();
 }
@@ -928,6 +931,8 @@ const chip=(s,t)=>h("span","sinal "+s,null,h("i",null,FORMA[s]),t||s),li=(a,b)=>
 const resumoTeste=()=>regra30()||"Essa regra ainda está em teste.";
 const GUIA=[
   ["O que é a ARK",()=>[pg("A ARK lê moedas e ações várias vezes por dia e mostra o que encontrou. Ela não manda aviso para você: abra quando quiser ver."),pg("Ela não compra nem vende nada. Quem decide é sempre você.")]],
+  ["Veja as suas empresas",()=>[pg("Em Minha área, procure uma empresa da bolsa brasileira pelo nome, como Cemig. A ARK mostra em poucas frases se ela deu lucro, quanto deve e o que comunicou."),pg("Toque em Seguir. Quando voltar, você vê primeiro o que mudou nas suas.")]],
+  ["Confira antes de comprar",()=>[pg("Alguém te mandou uma memecoin? Na aba Memecoins, cole o endereço ou o link e toque em Conferir."),pg("A ARK mostra na hora quanto há no caixa, se alguém está negociando e se ela já viu sinal de golpe."),pg("Toque em Acompanhar e, quando voltar, veja o que mudou. Em Compartilhar, mande o resultado para um amigo: ele abre sem ter conta.")]],
   ["O que ela olha",()=>[h("ul",null,null,li("Memecoins","Moedas de internet, nascidas de piadas e modas. Podem dobrar em uma hora e sumir na seguinte."),
     li("Ações EUA","Partes de empresas grandes, como Apple e Amazon. Quem tem uma ação é dono de uma fração da empresa."),li("B3","O mesmo, na bolsa brasileira: Petrobras, Vale, Itaú."))]],
   ["O que cada etiqueta diz",()=>[h("ul",null,null,li(chip("COMPRAR"),"Passou em tudo o que a ARK exige. A regra está em teste e manda vender em 1 hora."),li(chip("COMPRAR","ALTA"),"Só em ações: o preço vem subindo. Ainda não é motivo para comprar."),
@@ -937,23 +942,24 @@ const GUIA=[
   ["O que faz uma ação ficar em ALTA",()=>[h("ul",null,null,um("O preço está acima da média dos últimos 20 e dos últimos 50 dias de bolsa. Ou seja: vem subindo."),um("O RSI está entre 40 e 60. Ele é um termômetro de 0 a 100: perto de 0 está frio, perto de 100 está quente demais.")),
     pg("Se faltar alguma coisa, o card diz o quê. Testamos essa regra em 19 anos de bolsa: ela não ganhou da média do mercado. Por isso o card diz ALTA, e não COMPRAR.")]],
   ["Como saber se ela acerta",()=>[pg("Em “quanto acerta”, o card mostra a nota da ARK: de todos os avisos iguais, quantos se confirmaram."),pg("Ao lado vem o que acontece mesmo sem aviso. Se o aviso não passa desse número, ainda não ajuda a escolher, e o card diz isso.")]],
-  ["Confira antes de comprar",()=>[pg("Alguém te mandou uma memecoin? Na aba Memecoins, cole o endereço ou o link e toque em Conferir."),pg("A ARK mostra na hora quanto há no caixa, se alguém está negociando e se ela já viu sinal de golpe."),pg("Toque em Acompanhar e, quando voltar, veja o que mudou. Em Compartilhar, mande o resultado para um amigo: ele abre sem ter conta.")]],
   ["Veja se você está ganhando",()=>[pg("Na aba Minha carteira, anote quanto pagou e quanto recebeu. A ARK faz a conta de ganho e perda, em reais."),pg("Só anote. A ARK nunca pede a senha nem as palavras secretas da sua carteira. Se alguém pedir, é golpe.")]],
   ["Treine sem arriscar dinheiro",()=>[pg("Na aba Simulações, escolha uma moeda que a ARK já testou e veja na hora quanto o seu dinheiro teria virado."),
     ...(E.publico?[]:[pg("Nas ações, toque em Simular no card e acompanhe os próximos dias.")]),...calculadora("valor-guia",{liq_usd:15000},"memecoins")]],
 ];
+const PRIMEIROS=3;  // a primeira visita vê só estes; o resto fica em "Como usar"
+let guiaCurto=false;
 function guia(n=0){
   const dir=n<passo?-1:1;passo=n;
-  const d=$("guia"),[t,corpo]=GUIA[n],fim=n===GUIA.length-1,b=(txt,cls,f)=>{const x=h("button","btn"+cls,txt);x.type="button";x.onclick=f;return x};
+  const d=$("guia"),[t,corpo]=GUIA[n],total=guiaCurto?PRIMEIROS:GUIA.length,fim=n===total-1,b=(txt,cls,f)=>{const x=h("button","btn"+cls,txt);x.type="button";x.onclick=f;return x};
   const tit=h("h2",null,t),ant=b(n?"Voltar":"Pular","",()=>n?guia(n-1):d.close());tit.id="g-t";tit.tabIndex=-1;
-  d.replaceChildren(h("span","nota",(n+1)+" de "+GUIA.length),tit,...corpo(),h("nav",null,null,ant,b(fim?"Começar a usar":"Próximo"," sim",()=>fim?d.close():guia(n+1))));
+  d.replaceChildren(h("span","nota",(n+1)+" de "+total),tit,...corpo(),h("nav",null,null,ant,b(fim?"Começar a usar":"Próximo"," sim",()=>fim?d.close():guia(n+1))));
   if(!d.open)d.showModal();
   [...d.children].slice(1,-1).forEach((e,i)=>anima(e,{opacity:0,transform:`translateX(${dir*18}px)`},280,{delay:i*35}));
   d.scrollTop=0;tit.focus();
 }
 $("guia").onclose=()=>{try{localStorage.setItem("ark.guia","1")}catch(e){}};
 $("janela").onclose=()=>{if($("janela").open)return;pedido++;$("janela").replaceChildren()};  // solta o gráfico
-$("ajuda").onclick=()=>{if(E&&E.ramos)guia()};
+$("ajuda").onclick=()=>{guiaCurto=false;if(E&&E.ramos)guia()};
 // link compartilhado (#moeda=, que não vai para nenhum servidor): abre a conferência assim que se sabe se há conta ou não
 let doLink=null;
 function moedaGuardada(){  // conferida antes de entrar, há menos de um dia: abre uma vez só
@@ -979,7 +985,7 @@ function atualizar(){
   abertura();abrirLink();primeiraVez()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)lembrar();else if(E)atualizar()});
 let guiaVisto=false,passo=0;
-function primeiraVez(){if(abrindo||guiaVisto||!E||!E.ramos||$("janela").open)return;guiaVisto=true;try{if(localStorage.getItem("ark.guia"))return}catch(e){return}guia()}
+function primeiraVez(){if(abrindo||guiaVisto||!E||!E.ramos||$("janela").open)return;guiaVisto=true;try{if(localStorage.getItem("ark.guia"))return}catch(e){return}guiaCurto=true;guia()}
 if(E||window.CARREGANDO)atualizar();else{tudo();abrirLink()}
 setInterval(()=>{const sc=document.createElement("script");sc.src="estado.js?app=1&t="+Date.now();
   sc.onload=()=>{falhou=false;E=window.ESTADO||E;atualizar();sc.remove()};sc.onerror=()=>{sc.remove();falhou=true;atualizar()};document.head.append(sc)},60000);

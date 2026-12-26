@@ -55,7 +55,7 @@ const nomeLimpo=s=>[...String(s||"").replace(/[\p{C}<>,;]/gu,"").trim()].slice(0
 let OPS=null,opsVelha=false,opsErro="",opsIndo=null,DOLAR=null,COTAS={},cotasEm=0,lidasEm=0,lidasAs="",precoFalhou=false,histAberto=false;
 const nuvem=()=>window.ARK_NUVEM;
 let conta=0;  // muda quando a sessão acaba: resposta que ainda vinha da conta anterior é descartada
-function esquecerCarteira(){conta++;OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(ativa==="carteira"||ativa==="operador"){$("ramo").replaceChildren();$("abas").replaceChildren()}}
+function esquecerCarteira(){conta++;if(typeof esquecerPerfil==="function")esquecerPerfil();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
 function lerOps(){
   if(opsIndo)return opsIndo;
   const de_quem=conta,vai=(async()=>{

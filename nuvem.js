@@ -88,7 +88,7 @@ const topo=document.querySelector("header .saude,header.barra");  // no painel, 
 const sair=el("button","font:inherit;font-size:inherit;color:#9aa0a9;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;display:none","Sair");
 sair.onclick=async()=>{
   const s=sessao();sair.disabled=true;
-  guardar(null);localStorage.removeItem("ark.segue");localStorage.removeItem("ark.moeda");  // só aqui: sessão vencida não apaga a lista do dono
+  guardar(null);localStorage.removeItem("ark.segue");localStorage.removeItem("ark.moeda");localStorage.removeItem("ark.perfil");  // só aqui: sessão vencida não apaga a lista do dono
   // encerra a sessão também no servidor (só a deste aparelho); sem rede, sai do mesmo jeito
   if(s?.t)try{
     const signal=AbortSignal.timeout(3000),fim=t=>fetch(API+"/auth/v1/logout?scope=local",{method:"POST",headers:cab(t),signal}),r=await fim(s.t);
@@ -150,7 +150,7 @@ async function trocarToken(s){
 }
 
 // a carteira chama o banco por aqui e nunca vê o token; quem decide o que cada conta lê e grava é a RLS
-window.ARK_NUVEM={criar(){modo(true);email.focus()},async chamar(caminho,op={}){
+window.ARK_NUVEM={quem(){return sessao()?.u},criar(){modo(true);email.focus()},async chamar(caminho,op={}){
   const vai=()=>fetch(API+"/rest/v1/"+caminho,{...op,headers:{...cab(sessao()?.t),...op.headers}});
   const r=await vai();
   return r.status===401&&await renovar(sessao())?vai():r;
