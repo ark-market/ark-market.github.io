@@ -87,21 +87,26 @@ const pega=u=>fetch(u,{referrerPolicy:"no-referrer",signal:AbortSignal.timeout(1
 const caixaPool=p=>{const u=p.liquidity?.usd,q=p.liquidity?.quote,k=p.priceUsd/p.priceNative;if(!["So11111111111111111111111111111111111111112","EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"].includes(p.quoteToken?.address)||!(typeof u==="number"&&u>=0))return null;return q===0?0:q>0&&k>0&&k<Infinity?Math.min(u,2*q*k):u};
 const maiorCaixa=(a,b)=>(caixaPool(b)??-1)-(caixaPool(a)??-1)||(b.liquidity?.usd||0)-(a.liquidity?.usd||0);
 // a fonte devolve o par principal de cada moeda (conferido em 22/12); se vier mais de um, vale o de maior caixa
-// COTAS[m]: preço lido; null = sem mercado, confirmado em duas consultas; ausente = não deu para saber, nunca zero
+// COTAS[m]: preço lido, ou {morta} = sem mercado, confirmado em duas consultas; ausente = não deu para saber, nunca zero.
+// Toda tela lê por aqui: o preço vale 10 minutos; o "sem mercado" (null), 2 minutos, e depois precisa ser confirmado de novo
+const cotacao=m=>{const c=COTAS[m],idade=c?agoraMs()-c.em:NaN;return idade>-12e4&&idade<(c.morta?12e4:6e5)?c.morta?null:c:undefined};
+let leitura=0;const VEZ={};  // duas leituras juntas: só a mais nova de cada moeda pode apagar ou dizer que ela morreu
 async function lerMoedas(mints){
+  const vez=++leitura,inicio=agoraMs(),ultima=m=>VEZ[m]===vez;mints.forEach(m=>{VEZ[m]=vez});
   const cotar=(l,m)=>{
     const p=l.filter(x=>x.baseToken?.address===m&&+x.priceUsd>0).sort(maiorCaixa)[0];
     if(p)COTAS[m]={usd:+p.priceUsd,caixa:caixaPool(p)??p.liquidity?.usd??null,fora:caixaPool(p)==null&&typeof p.liquidity?.usd==="number"&&nomeLimpo(p.quoteToken?.symbol)||"",nome:nomeLimpo(p.baseToken.symbol),em:agoraMs()};
     return !!p;
   },faltou=[];
   for(let i=0;i<mints.length;i+=30){
-    const l=await pega("https://api.dexscreener.com/tokens/v1/solana/"+mints.slice(i,i+30).join(","));
-    if(!Array.isArray(l))throw 0;  // resposta estranha não é "moeda sem mercado"
-    mints.slice(i,i+30).forEach(m=>{if(!cotar(l,m)&&COTAS[m]!==null){delete COTAS[m];faltou.push(m)}});
+    let l;
+    try{l=await pega("https://api.dexscreener.com/tokens/v1/solana/"+mints.slice(i,i+30).join(","));if(!Array.isArray(l))throw 0}  // resposta estranha não é "moeda sem mercado"
+    catch(e){mints.forEach(m=>{if(COTAS[m]?.morta&&ultima(m))delete COTAS[m]});throw e}  // o zero de antes não vale sem confirmar de novo
+    mints.slice(i,i+30).forEach(m=>{if(!cotar(l,m)&&(ultima(m)||COTAS[m]?.em<inicio)){delete COTAS[m];faltou.push(m)}});
   }
   // a lista pode vir incompleta: só a consulta da própria moeda, também sem nenhum par dela, diz que ela não tem mercado
-  await Promise.all([...new Set(faltou)].slice(0,10).map(async m=>{  // shortcut: 10 por leitura; o resto fica sem preço até a próxima, 1 minuto depois
-    try{const l=await pega("https://api.dexscreener.com/token-pairs/v1/solana/"+m);if(Array.isArray(l)&&!cotar(l,m)&&!l.some(x=>x.baseToken?.address===m))COTAS[m]=null}catch(e){}}));
+  await Promise.all([...new Set(faltou)].slice(0,60).map(async m=>{  // shortcut: 60 por leitura (a fonte aceita 300 por minuto); com mais moedas mortas que isso, o resto fica sem preço
+    try{const l=await pega("https://api.dexscreener.com/token-pairs/v1/solana/"+m);if(Array.isArray(l)&&!cotar(l,m)&&ultima(m)&&!l.some(x=>x.baseToken?.address===m||x.quoteToken?.address===m))COTAS[m]={morta:true,em:agoraMs()}}catch(e){}}));
 }
 async function lerDolar(){
   if(DOLAR&&Date.now()-DOLAR.em<36e5)return;
@@ -124,8 +129,8 @@ const velha=()=>lidasEm&&(precoFalhou||Date.now()-lidasEm>12e4)?lidasAs:"";
 const PRECOS="ark.precos",digitados=()=>{try{const d=JSON.parse(localStorage.getItem(PRECOS));return d&&typeof d==="object"?d:{}}catch(e){return {}}};
 // preço de hoje em reais. Moeda que a fonte leu e não tem mercado vale zero: sem isso a perda sumiria do total. Vem de onde houver: DEX Screener (moeda), leitura da ARK (ação) ou o que a pessoa digitou
 function precoDe(p){
-  if(p.mint){const c=COTAS[p.mint];return c===null?{v:0}:c&&DOLAR?{v:c.usd*DOLAR.v}:null}
-  const m=mintDe(p),lido=m&&COTAS[m];if(lido&&DOLAR)return {v:lido.usd*DOLAR.v};  // sem leitura, vale o que a pessoa digitou
+  if(p.mint){const c=cotacao(p.mint);return c===null?{v:0}:c&&DOLAR?{v:c.usd*DOLAR.v}:null}
+  const m=mintDe(p),lido=m&&cotacao(m);if(lido&&DOLAR)return {v:lido.usd*DOLAR.v};  // sem leitura, vale o que a pessoa digitou
   const a=(ramoDe(p.mercado)?.ativos||[]).find(x=>x.simbolo===p.ativo);
   if(typeof a?.preco==="number"&&(p.mercado==="b3"||DOLAR))return {v:p.mercado==="b3"?a.preco:a.preco*DOLAR.v};
   const D=digitados(),d=D[p.chave]||(p.ops||[]).map(o=>D[o.mercado+"|"+o.ativo]).find(Boolean);return d&&d.p>0?{v:d.p,dia:hora(d.ts).slice(0,5)}:null;
@@ -246,11 +251,11 @@ function anotar(pre={}){
   const modo=h("select");[["cada","de cada uma"],["todo","ao todo"]].forEach(([k,t])=>{const o=h("option",null,t);o.value=k;modo.append(o)});
   const nomes=h("div","acoes cods"),semDia=h("input");nomes.setAttribute("role","group");nomes.setAttribute("aria-label","Códigos");semDia.type="checkbox";let sim="";
   if(pre.mint)end.value=pre.mint;else if(pre.ativo)cod.value=pre.ativo;
-  let mexeu=false,mint=null,lendo=false,exata=null;
-  const cEnd=campo("Endereço da moeda",end,"end"),cCod=campo("Código",cod,"cod"),cModo=campo("Esse valor é",modo,"modo"),cQtd=campo("Quantas você tem?",qtd,"qtd"),fixa=()=>merc.value==="renda_fixa",acao=()=>merc.value==="b3"||merc.value==="acoes_eua",meme=()=>merc.value==="memecoins",cota=()=>mint&&COTAS[mint];
+  let mexeu=false,mint=null,lendo=false,exata=null,nomeLido="";
+  const cEnd=campo("Endereço da moeda",end,"end"),cCod=campo("Código",cod,"cod"),cModo=campo("Esse valor é",modo,"modo"),cQtd=campo("Quantas você tem?",qtd,"qtd"),fixa=()=>merc.value==="renda_fixa",acao=()=>merc.value==="b3"||merc.value==="acoes_eua",meme=()=>merc.value==="memecoins",cota=()=>mint&&cotacao(mint);
   const quanto=()=>fixa()?lerDin(val.value):exata??lerQtd(qtd.value),  // na renda fixa a quantidade é o valor aplicado: dois depósitos somam certo
     pago=()=>{const v=lerDin(val.value);return !fixa()&&!meme()&&modo.value==="cada"?Math.round(v*quanto()*100)/100:v},unit=()=>{const v=pago(),q=quanto();return numOk(v)&&q>0?v/q:null};
-  const quandoLi=()=>agoraMs()-cota().em>12e4?"às "+hora(new Date(cota().em).toISOString()).slice(-5):"agora";  // janela aberta há tempo: o preço já não é de agora
+  const quandoLi=()=>{const em=COTAS[mint]?.em;return agoraMs()-em>12e4?"às "+hora(new Date(em).toISOString()).slice(-5):"agora"};  // janela aberta há tempo: o preço já não é de agora
   const sugere=()=>{  // compra de agora: a quantidade sai do preço; a pessoa troca pelo número da carteira dela
     if(mexeu)return;exata=null;if(!meme()){qtd.value="";return}
     const v=lerDin(val.value),c=cota();if(c&&DOLAR&&numOk(v)&&!semDia.checked&&agoraMs()-Date.parse(dia.value)<6e5)exata=v/(c.usd*DOLAR.v);qtd.value=exata?qtdTxt(exata):"";
@@ -260,7 +265,7 @@ function anotar(pre={}){
     const m=endereco(end.value);
     if(meme()&&!m)return "Cole o endereço da moeda. É um código com 32 a 44 letras e números.";
     if(meme()&&(m!==mint||lendo)){clearTimeout(espera);busca();return "Buscando a moeda. Salve de novo em instantes."}  // nome e quantidade ainda são da anterior
-    const a=meme()?cota()?.nome||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):(merc.value==="cripto"?nomeCripto(cod.value):cod.value).trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
+    const a=meme()?nomeLido||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):(merc.value==="cripto"?nomeCripto(cod.value):cod.value).trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
     if(acao()&&!a){const t0=cod.value,x=lerCodigo(cod.value,merc.value);mostra();setTimeout(()=>{if(cod.value===t0)sim=x.pede||""},700);return x.erro}  // toque duplo não confirma
     if(!a)return "Escreva o nome, como CDB do Inter.";
     if(!numOk(v))return "Escreva quanto pagou, em reais.";
@@ -268,7 +273,8 @@ function anotar(pre={}){
     if(!t)return "Confira o dia e a hora da compra.";
     return {tipo:"compra",mercado:merc.value,ativo:a,...(meme()?{mint}:{}),quantidade:q,valor_brl:v,feita_em:t};
   },()=>{
-    sugere();const c=cota(),u=unit(),q=quanto();
+    if(meme()&&mint&&!lendo&&COTAS[mint]&&cota()===undefined)setTimeout(lePreco);  // venceu com a janela aberta
+    sugere();const c=cota(),u=unit(),q=quanto();if(c)nomeLido=c.nome;
     return [meme()&&mint?(lendo?"Buscando a moeda.":c?c.nome+" ("+mint.slice(0,4)+"…"+mint.slice(-4)+")"+(DOLAR?", "+cada(c.usd*DOLAR.v)+" cada "+quandoLi()+".":"."):(c===null?"Sem negociação agora.":"O preço não carregou.")+" Dá para anotar mesmo assim."):"",
       u&&!fixa()?qtdTxt(q)+" a "+cada(u)+" cada: "+reais(pago())+" ao todo."+(!mexeu&&meme()?" Calculei pelo preço "+(quandoLi()==="agora"?"de agora":"das "+quandoLi().slice(3))+": se a sua carteira mostra outro número, troque.":""):exata==null&&!fixa()?duvida(qtd.value):""].filter(Boolean).join(" ");
   });
@@ -284,8 +290,10 @@ function anotar(pre={}){
   cod.oninput=()=>{sim="";mostra()};semDia.onchange=()=>{dia.disabled=semDia.checked;ver()};
   lerEmpresas().then(()=>{if(cod.isConnected)troca()});
   const busca=async()=>{
-    const m=endereco(end.value)||null;if(m===mint&&m)return;mint=m;ver();if(!m)return;
-    lendo=true;delete COTAS[m];ver();await Promise.allSettled([lerMoedas([m]),lerDolar()]);if(mint===m){lendo=false;ver()}
+    const m=endereco(end.value)||null;if(m===mint&&m)return;mint=m;nomeLido="";lendo=false;ver();if(m)await lePreco();
+  };
+  const lePreco=async()=>{
+    const m=mint;if(!m||lendo===m)return;lendo=m;delete COTAS[m];ver();await Promise.allSettled([lerMoedas([m]),lerDolar()]);if(mint===m){lendo=false;ver()}
   };
   let espera;end.oninput=()=>{clearTimeout(espera);espera=setTimeout(busca,400)};merc.onchange=()=>{troca();ver()};modo.onchange=ver;qtd.oninput=()=>{mexeu=true;exata=null};
   troca();if(pre.mint)busca();

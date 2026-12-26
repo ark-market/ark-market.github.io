@@ -58,8 +58,8 @@ const cadaF=v=>v>=1?dinF(v):(emUsd()?"US$ ":"R$ ")+v.toLocaleString("pt-BR",{min
 function cotaF(p){
   const f=emUsd()?1:DOLAR?.v;
   if(p.mint){
-    const c=COTAS[p.mint];if(c===null)return p.mercado==="memecoins"?{p:0,caixa:0,taxa:0,rede:0}:null;  // ação e cripto não somem: é a fonte que falhou
-    return c&&f&&agoraMs()-c.em<6e5?{p:c.usd*f,caixa:c.caixa==null?null:c.caixa*f,taxa:taxaF(p.mercado,p.mint,c.caixa),rede:.1*f,em:c.em}:null;
+    const c=cotacao(p.mint);if(c===null)return p.mercado==="memecoins"?{p:0,caixa:0,taxa:0,rede:0}:null;  // ação e cripto não somem: é a fonte que falhou
+    return c&&f?{p:c.usd*f,caixa:c.caixa==null?null:c.caixa*f,taxa:taxaF(p.mercado,p.mint,c.caixa),rede:.1*f,em:c.em}:null;
   }
   const a=(ramoDe(p.mercado)?.ativos||[]).find(x=>x.simbolo===p.ativo),d=digitadosF()[p.mercado+"|"+p.ativo],lido=typeof a?.preco==="number"&&!(d?.p>0&&Date.parse(d.ts)>Date.parse(a.horario_fonte)),v=lido?a.preco:d?.p>0?d.p:null,x=v?naConta(v,p.mercado==="acoes_eua"):null;
   return x?{p:x,caixa:null,taxa:taxaF(p.mercado),rede:0,...(lido?{}:{dia:hora(d.ts).slice(0,5)})}:null;
@@ -113,10 +113,10 @@ async function ordemF({mercado,ativo,mint=null,pos=null}){
   if(meu!==pedido)return;
   if(!venda&&mint&&mercado==="acoes_eua"&&!(COTAS[mint]?.caixa>0))mint=null;  // o token dela está sem mercado: vale o preço do gráfico
   ativo=nomeLimpo(ativo)||nomeLimpo(COTAS[mint]?.nome)||mint?.slice(0,6);
-  const nome=mercado==="memecoins"?comFim(ativo,mint):ativo,ct=mint&&COTAS[mint];
+  const nome=mercado==="memecoins"?comFim(ativo,mint):ativo,ct=mint&&cotacao(mint);
   if(mint&&(!leu||!DOLAR&&!emUsd()))return janela(nome,h("p",null,"O preço não carregou agora. Tente de novo em um minuto."));
   if(venda&&mint&&!ct&&mercado!=="memecoins")return janela(nome,h("p",null,"Sem preço agora. Tente de novo mais tarde."));
-  if(!venda&&mint&&(!ct||ct.fora||!(ct.caixa>0)))return janela(nome,h("p","fim",!ct?"Sem negociação agora: não há como comprar.":"A ARK não consegue ler o caixa dela, então o treino não sabe por quanto você conseguiria vender."));
+  if(!venda&&mint&&(!ct||ct.fora||!(ct.caixa>0)))return janela(nome,h("p","fim",!ct?ct===null?"Sem negociação agora: não há como comprar.":"O preço não carregou agora. Tente de novo em um minuto.":"A ARK não consegue ler o caixa dela, então o treino não sabe por quanto você conseguiria vender."));
   if(!mint&&!DOLAR&&emUsd()!==(mercado==="acoes_eua"))return janela(nome,h("p",null,"O dólar não carregou agora. Tente de novo em um minuto."));
 
   const s=saldoF(),tenho=s.l.find(x=>x.p.chave===mercado+"|"+(mint||ativo)),p=lerPerfil(),lim=limites(p,enquadrar(p)),id=crypto.randomUUID(),moeda=FIC.conta.moeda,us=mercado==="acoes_eua";
@@ -153,6 +153,8 @@ async function ordemF({mercado,ativo,mint=null,pos=null}){
   f.oninput=ver;
   f.onsubmit=async ev=>{
     ev.preventDefault();if(b.disabled)return;
+    if(mint&&!cota()){  // venceu enquanto a pessoa escrevia: lê de novo e mostra antes de aceitar
+      b.disabled=true;await ler();b.disabled=false;ver();erro.textContent=cota()?"Li o preço de novo. Confira e toque outra vez.":"O preço não carregou. Tente de novo em um minuto.";return}
     const v=quer(),q=quanto(),antes=cota();
     const falta=!antes?"Escreva o preço que aparece no gráfico.":venda?(!(q>0)?duvida(qtd.value)||"Escreva quanto quer vender.":q>pos.qtd*(1+1e-9)?"Você tem "+qtdTxt(pos.qtd)+".":""):!(v>0)?"Escreva quanto quer usar.":v>s.livre?"Você tem "+dinF(s.livre)+" livres.":!(compraF(v,antes)>0)?"Esse valor não cobre o custo da ordem.":"";
     if(falta){erro.textContent=falta;return}
