@@ -10,13 +10,13 @@ function calcular(ops){
   const pos=new Map(),feita=o=>Date.parse(o.feita_em),nova=o=>o.criado_utc||"9";  // no mesmo minuto vale a ordem em que foi anotada
   const fila=[...ops].sort((a,b)=>feita(a)-feita(b)||(nova(a)<nova(b)?-1:nova(a)>nova(b)?1:0));
   for(const o of fila){
-    const k=chaveOp(o),p=pos.get(k)||{chave:k,mercado:o.mercado,ativo:o.ativo,mint:o.mint||null,qtd:0,custo:0,pago:0,recebido:0,baixado:0,realizado:0,falta:0,ops:[]};
+    const k=chaveOp(o),p=pos.get(k)||{chave:k,mercado:o.mercado,ativo:o.ativo,mint:o.mint||null,qtd:0,custo:0,pago:0,recebido:0,baixado:0,realizado:0,falta:0,lucros:[],ops:[]};
     pos.set(k,p);p.ops.push(o);const q=+o.quantidade,v=+o.valor_brl;
     if(o.tipo==="compra"){p.qtd+=q;p.custo+=v;p.pago+=v;continue}
     const tem=Math.min(q,p.qtd),folga=Math.max(q,p.qtd)*1e-9;
     if(q-tem>folga)p.falta+=q-tem;                    // vendeu mais do que anotou ter comprado
     const baixa=p.qtd>0?p.custo*tem/p.qtd:0;
-    p.recebido+=v;p.baixado+=baixa;p.realizado+=v*tem/q-baixa;p.qtd-=tem;p.custo-=baixa;
+    p.recebido+=v;p.baixado+=baixa;p.realizado+=v*tem/q-baixa;p.lucros.push([o.id,v*tem/q-baixa]);p.qtd-=tem;p.custo-=baixa;
     if(p.qtd<=folga){p.qtd=0;p.custo=0}
   }
   return [...pos.values()];
@@ -55,7 +55,7 @@ const nomeLimpo=s=>[...String(s||"").replace(/[\p{C}<>,;]/gu,"").trim()].slice(0
 let OPS=null,opsVelha=false,opsErro="",opsIndo=null,DOLAR=null,COTAS={},cotasEm=0,lidasEm=0,lidasAs="",precoFalhou=false,histAberto=false;
 const nuvem=()=>window.ARK_NUVEM;
 let conta=0;  // muda quando a sessão acaba: resposta que ainda vinha da conta anterior é descartada
-function esquecerCarteira(){conta++;if(typeof esquecerPerfil==="function")esquecerPerfil();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
+function esquecerCarteira(){conta++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
 function lerOps(){
   if(opsIndo)return opsIndo;
   const de_quem=conta,vai=(async()=>{

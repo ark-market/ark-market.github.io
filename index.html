@@ -286,12 +286,13 @@ details[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
 <dialog id="janela" aria-labelledby="j-t"></dialog>
 <script src="nuvem.js?v=4e08e0a6"></script>
 <script src="estado.js?app=1"></script>
-<script src="carteira.js?v=91a6ca62"></script>
+<script src="carteira.js?v=e28d7f4d"></script>
 <script src="defesa.js?v=4add6771"></script>
 <script src="operador.js?v=850803dc"></script>
 <script src="perfil.js?v=0f49f382"></script>
 <script src="importar.js?v=01e5b5c0"></script>
-<script src="minha.js?v=2dde4daf"></script>
+<script src="ficticia.js?v=510c59d6"></script>
+<script src="minha.js?v=ce984760"></script>
 <script>
 let E=window.ESTADO||null,ativa=(location.hash||"").slice(1);
 const $=id=>document.getElementById(id);
@@ -481,6 +482,7 @@ function simular(a,chave){
   const pr=a.preco;
   // memecoin sem COMPRAR: a ARK não mede preço depois da avaliação, então a simulação nunca fecharia; ver passado()
   if(typeof pr!=="number"||typeof id!=="string"||(chave==="memecoins"&&a.sinal!=="COMPRAR"))return null;
+  if(window.ARK_NUVEM)return botao("Treinar","",()=>ordemF({mercado:chave,ativo:a.simbolo,mint:chave==="memecoins"?a.mint:null}));  // DEC-079: com conta, o treino toma o lugar da simulação do aparelho
   const ja=lerSims().some(s=>!s.fim&&s.chave===chave&&s.ativo===id),b=h("button",ja?"btn":"btn sim",ja?"Ver minha simulação":"Simular");
   b.type="button";
   if(ja){b.onclick=()=>{trocarAba("simulacoes");scrollTo({top:0})};return b}
@@ -646,7 +648,7 @@ function janelaCompra(a,chave){
   onde.append(...ondeComprar(a,chave,p.corretoras).map(([t,u],i)=>{const x=ancora(t,u);if(!i&&firme)x.classList.add("compra");return x}));
   janela("Comprar "+nome,...(ul.children.length?[ul]:[]),
     h("h3",null,meme?"Onde comprar":"Abra a sua corretora e procure por "+a.simbolo),onde,copia,
-    ...(nuvem()?[h("p",null,null,botao("Já comprei, anotar na carteira","",()=>anotar({mercado:chave,ativo:a.simbolo,...(meme?{mint:a.mint}:{})})))]:[]),
+    ...(nuvem()?[h("h3",null,"Quer testar antes?"),h("p",null,null,botao("Comprar no treino, com dinheiro fictício","",()=>ordemF({mercado:chave,ativo:a.simbolo,mint:meme?a.mint:null}))),h("p",null,null,botao("Já comprei, anotar na carteira","",()=>anotar({mercado:chave,ativo:a.simbolo,...(meme?{mint:a.mint}:{})})))]:[]),
     h("p","nota","A ARK não recebe o dinheiro nem envia a ordem."+(meme?" Confira o código da moeda antes de confirmar.":"")));
 }
 function comprar(a,chave){
@@ -856,11 +858,11 @@ function entradaTxt(s){
   const p=typeof s.preco==="number"?preco(s.preco):"—";
   return s.pu?p+", preço das "+hora(s.pu).slice(-5):s.aberta?"entrada da ARK de "+hora(s.aberta):p;
 }
-function sims(){
-  const el=$("ramo");el.replaceChildren();el.setAttribute("aria-labelledby","t-simulacoes");
+function sims(dentro){  // dentro: a seção das simulações antigas, na aba Treino
+  const el=dentro||$("ramo");el.replaceChildren();if(!dentro)el.setAttribute("aria-labelledby","t-simulacoes");
   const l=lerSims();
-  el.append(h("h1",null,"Simulações"),h("p","fonte","Salvas neste aparelho, já com custo."));
-  const ps=passado(),fecha=()=>{if(ps){ps.classList.add("sep");el.append(ps)}};if(!l.length&&ps)el.append(ps);
+  el.append(h(dentro?"h2":"h1",null,dentro?"Simulações antigas":"Simulações"),h("p","fonte","Salvas neste aparelho, já com custo."));
+  const ps=dentro?null:passado(),fecha=()=>{if(ps){ps.classList.add("sep");el.append(ps)}};if(!l.length&&ps)el.append(ps);
   if(simRuim)el.append(h("p","neg","Simulações salvas ilegíveis neste aparelho; nada foi apagado nem sobrescrito."));
   if(!l.length)return el.append(h("div","vazio sep",null,h("b",null,"Nenhuma simulação em andamento"),h("span",null,E.publico?"Quando uma moeda passar no filtro, toque em Simular no card e acompanhe aqui.":"Toque em Simular em uma ação, escreva quanto colocaria e acompanhe aqui. Nenhum dinheiro real é usado.")));
   const gs=()=>JSON.stringify(l.map(s=>[s.ult?s.ult.g:null,s.ent||null,s.fim||null])),antes=gs(),rs=l.map(s=>{if(s.fim)return vale(s)?s.fim:null;const r=resultado(s);return s.h&&r?s.fim={g:r.g,ts:new Date(agoraMs()).toISOString(),h:s.h}:r});
@@ -1001,14 +1003,14 @@ function tudo(){
   const ab=$("abas");ab.replaceChildren();
   ORDEM_ABAS=chaves;
   // duas linhas: a área em cima; dentro de Mercados, qual mercado. O endereço (#b3, #carteira) continua o mesmo
-  const abertas=lerSims().filter(s=>!s.fim).length,NOME={minha:"Início",carteira:"Carteira",simulacoes:"Simulações"+(abertas?" ("+abertas+")":""),operador:"Operador",defesa:"Projeto Shadow"};
+  const abertas=lerSims().filter(s=>!s.fim).length,NOME={minha:"Início",carteira:"Carteira",simulacoes:nuvem()?"Treino":"Simulações"+(abertas?" ("+abertas+")":""),operador:"Operador",defesa:"Projeto Shadow"};
   const aba=(k,sel,alvo,irmas,...c)=>{
     const b=h("button",null,null,...c);b.id="t-"+k;b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",sel);b.setAttribute("aria-controls","ramo");b.tabIndex=sel?0:-1;b.onclick=()=>trocarAba(alvo);
     b.onkeydown=e=>{const i=irmas.indexOf(alvo),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d)trocarAba(irmas[(i+d+irmas.length)%irmas.length])};return b};
   const topo=["minha","carteira",...(mercados.length?[ultimoMercado]:[]),...chaves.slice(chaves.indexOf("simulacoes"))],noMercado=mercados.includes(ativa);
   topo.forEach(k=>ab.append(mercados.includes(k)?aba("mercados",noMercado,k,topo,"Mercados"):aba(k,k===ativa,k,topo,NOME[k])));
   $("sub").hidden=!noMercado;$("sub").replaceChildren(...(noMercado?mercados.map(k=>{const r=E.ramos[k];return aba(k,k===ativa,k,mercados,r.nome,h("small",null,r.ativos.length?resumoAba(k,r):(viva(situ(r.fonte))?"nenhum ativo agora":"aguardando coleta")))}):[]));
-  if(ativa==="minha")minha();else if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}
+  if(ativa==="minha")minha();else if(ativa==="carteira"){carteira();$("radar").replaceChildren()}else if(ativa==="simulacoes"){if(nuvem())treino();else sims();$("radar").replaceChildren()}else if(ativa==="operador"){operador();$("radar").replaceChildren()}else if(ativa==="defesa"){defesa();$("radar").replaceChildren()}else{ramo(ativa,E.ramos[ativa]);radar()}
   saude();desenhado=chaveTela();
   if(foco&&$(foco))$(foco).focus();
 }
@@ -1029,8 +1031,7 @@ const GUIA=[
     pg("Se faltar alguma coisa, o card diz o quê. Testamos essa regra em 19 anos de bolsa: ela não ganhou da média do mercado. Por isso o card diz ALTA, e não COMPRAR.")]],
   ["Como saber se ela acerta",()=>[pg("Em “quanto acerta”, o card mostra a nota da ARK: de todos os avisos iguais, quantos se confirmaram."),pg("Ao lado vem o que acontece mesmo sem aviso. Se o aviso não passa desse número, ainda não ajuda a escolher, e o card diz isso.")]],
   ["Veja se você está ganhando",()=>[pg("Na aba Carteira, anote quanto pagou e quanto recebeu. A ARK faz a conta de ganho e perda, em reais."),pg("Só anote. A ARK nunca pede a senha nem as palavras secretas da sua carteira. Se alguém pedir, é golpe.")]],
-  ["Treine sem arriscar dinheiro",()=>[pg("Na aba Simulações, escolha uma moeda que a ARK já testou e veja na hora quanto o seu dinheiro teria virado."),
-    ...(E.publico?[]:[pg("Nas ações, toque em Simular no card e acompanhe os próximos dias.")]),...calculadora("valor-guia",{liq_usd:15000},"memecoins")]],
+  ["Treine sem arriscar dinheiro",()=>[pg("Na aba Treino, você recebe 1.000 fictícios, em real ou em dólar, para comprar e vender com preço de verdade."),pg("Escreva o motivo de cada compra. Depois, o diário mostra o que deu certo e o que não deu."),...calculadora("valor-guia",{liq_usd:15000},"memecoins")]],
 ];
 const PRIMEIROS=3;  // a primeira visita vê só estes; o resto fica em "Como usar"
 let guiaCurto=false;

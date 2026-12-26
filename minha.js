@@ -268,7 +268,7 @@ function minha(){
   duas.append(q?bl(h("h2",null,"Seu perfil: "+q.n),h("p",null,q.r),h("p","nota",q.porque),h("p","nota","Limites: memecoins e cripto até "+lim.risco+"%; um investimento só até "+lim.maior+"%."),h("div","acoes",null,botao("Ver e mudar","",verPerfil)))
     :bl(h("h2",null,"Qual é o seu perfil?"),h("p",null,"Seis perguntas rápidas. Com elas a ARK avisa quando a carteira passar do que você aceita arriscar."),h("div","acoes",null,botao(rascunho?"Continuar":"Responder agora","sim",()=>editarPerfil()))));
   if(perfilErro)duas.lastChild.append(h("p","nota",perfilErro));
-  el.append(duas);
+  el.append(duas);const treina=blocoF();if(treina)el.append(treina);
 
   // 3. onde está o dinheiro | novidades
   if(abertas.length){
