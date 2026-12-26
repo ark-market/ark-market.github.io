@@ -97,7 +97,7 @@ async function lerPrecos(pos){
   if(Date.now()-cotasEm<55e3)return false;
   cotasEm=Date.now();
   const mints=pos.filter(p=>p.qtd&&p.mint).map(p=>p.mint);
-  const [m]=await Promise.allSettled([mints.length?lerMoedas(mints):0,pos.some(p=>p.qtd&&p.mercado!=="b3")?lerDolar():0]);
+  const [m]=await Promise.allSettled([mints.length?lerMoedas(mints):0,pos.some(p=>p.qtd&&emDolar(p.mercado))?lerDolar():0]);
   if(mints.length){
     precoFalhou=m.status!=="fulfilled";
     if(!precoFalhou){lidasEm=Date.now();lidasAs=hora(new Date(agoraMs()).toISOString()).slice(-5)}else if(Date.now()-lidasEm>6e5)COTAS={};
@@ -122,7 +122,10 @@ let escondido=false;try{escondido=localStorage.getItem("ark.esconder")==="1"}cat
 const din=v=>escondido?"R$ ••••":reais(v);
 const ganho=(v,p)=>h("span",Math.abs(v)<.005?"sec":v>0?"pos":"neg",escondido?"••••":(v>=.005?"+":v<=-.005?"−":"")+reais(Math.abs(v))+(p==null?"":" ("+(p>0?"+":p<0?"−":"")+(Math.abs(p)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%)"));
 const botao=(t,c,f)=>{const b=h("button","btn"+(c?" "+c:""),t);b.type="button";b.onclick=f;return b};
-const MERCADOS={memecoins:"Memecoin",acoes_eua:"Ação dos EUA",b3:"Ação da B3"};
+const MERCADOS={b3:"Bolsa brasileira: ação, fundo ou BDR",acoes_eua:"Ação ou fundo dos EUA",memecoins:"Memecoin",cripto:"Bitcoin ou outra cripto",renda_fixa:"Renda fixa: CDB, Tesouro, poupança",outros:"Outro investimento"};
+// shortcut: o banco só guarda estes três; pôr true depois de rodar supabase/carteira-tipos.sql (DEC-077)
+const BANCO_GUARDA_TUDO=false,O_QUE=BANCO_GUARDA_TUDO?"Ações, fundos, renda fixa, cripto e memecoins":"Ações, fundos e memecoins";
+const emDolar=m=>m==="memecoins"||m==="acoes_eua";
 
 function carteira(){
   const el=$("ramo");el.replaceChildren();el.setAttribute("aria-labelledby","t-carteira");
@@ -141,20 +144,19 @@ function carteira(){
   if(opsVelha)el.append(h("p","neg","A lista pode estar desatualizada. Tentando de novo."));
   if(opsVelha)lerOps().then(()=>{if(!opsVelha&&ativa==="carteira"&&!$("janela").open)tudo()});  // o que está na tela pode não ser o que está no banco: relê até conseguir
   const pos=calcular(OPS);
-  if(!OPS.length)return el.append(h("div","vazio",null,h("b",null,"Nenhuma compra anotada"),h("span",null,"Comprou uma moeda ou uma ação? Anote quanto pagou e veja aqui se está ganhando ou perdendo."),h("p",null,null,botao("Anotar compra","sim",()=>anotar()))));
+  if(!OPS.length)return el.append(h("div","vazio",null,h("b",null,"Traga o que você já tem"),h("span",null,O_QUE+". Se investe pela bolsa brasileira, a planilha da B3 traz tudo de uma vez."),h("div","acoes",null,botao("Adicionar investimento","sim",()=>anotar()),botao("Importar da B3","",importar))));
   lerPrecos(pos).then(novo=>{if(novo&&ativa==="carteira"&&!$("janela").open)tudo()});
   const t=somar(pos,valorDe),abertas=pos.filter(p=>p.qtd),fechadas=pos.filter(p=>!p.qtd),bloco=(v,txt)=>h("span","tab",null,h("b",null,null,v),txt);
-  el.append(h("div","acoes",null,botao("Anotar compra","sim",()=>anotar()),botao(escondido?"Mostrar valores":"Esconder valores","",()=>{escondido=!escondido;try{localStorage.setItem("ark.esconder",escondido?"1":"0")}catch(e){}tudo()})));
+  el.append(h("div","acoes",null,botao("Adicionar investimento","sim",()=>anotar()),botao("Importar da B3","",importar),botao(escondido?"Mostrar valores":"Esconder valores","",()=>{escondido=!escondido;try{localStorage.setItem("ark.esconder",escondido?"1":"0")}catch(e){}tudo()})));
   const as=abertas.some(p=>p.mint&&valorDe(p)!=null)?velha():"";
-  const medido=t.semPreco<t.abertas||fechadas.length||t.realizado;
+  const total=pesos(pos,valorDe).total,com=t.abertas-t.semPreco;  // o mesmo total do Início: sem preço de hoje, conta pelo que foi pago
   el.append(h("div","res carteira",null,
-    ...(medido?[bloco(ganho(t.total,t.pct),(t.total>=0?"ganho no total":"perda no total")+(t.semPreco?", sem contar "+t.semPreco+" sem preço":""))]:[]),
-    ...(t.abertas?[bloco(t.semPreco<t.abertas?din(t.vale):"—",(as?"valia às "+as:"vale agora")+(t.semPreco?", "+t.semPreco+" sem preço":"")),bloco(din(t.aberto),"você pagou pelo que tem"),...(t.semPreco<t.abertas?[bloco(ganho(t.naMao),"se vendesse tudo "+(as?"às "+as:"agora"))]:[])]:[]),
-    ...(pos.some(p=>p.recebido)?[bloco(ganho(t.realizado),"já realizado nas vendas")]:[])));
+    ...(t.abertas?[bloco(din(total),(as?"valia às "+as:"vale agora")+(t.semPreco?", "+t.semPreco+" pelo valor que você pagou":"")),bloco(din(t.aberto),"você pagou"),...(com?[bloco(ganho(t.naMao,!t.semPreco&&t.custoMedido>0?t.naMao/t.custoMedido:null),(t.semPreco?"no que tem preço de hoje: "+com+" de "+t.abertas:"se vendesse tudo "+(as?"às "+as:"agora")))]:[])]:[]),
+    ...(pos.some(p=>p.recebido)?[bloco(ganho(t.realizado),"já realizado nas vendas"),...(t.semPreco||!t.abertas?[]:[bloco(ganho(t.total,t.pct),"resultado de tudo, com as vendas")])]:[])));
   const ruins=pos.filter(p=>p.falta);
   if(ruins.length)el.append(h("p","neg","As vendas de "+ruins.map(p=>p.ativo).join(", ")+" passam do que você anotou como compra. A parte sem compra fica fora do ganho. Falta anotar uma compra ou há uma venda a mais. Se anotou a venda antes da compra, apague a venda e anote de novo."));
   if(abertas.length)el.append(h("h2","sep","O que você tem"),tabela(abertas.sort((a,b)=>(valorDe(b)??b.custo)-(valorDe(a)??a.custo)),false));
-  if(DOLAR&&abertas.some(p=>p.mercado!=="b3"))el.append(h("p","nota","Moedas: estimativa do que você receberia vendendo tudo "+(as?"às "+as+", porque o preço não atualizou":"agora")+", sem contar taxas; na venda de verdade pode sair diferente. Ações: último fechamento lido. Dólar de "+DOLAR.data+": "+reais(DOLAR.v)+", do Banco Central."));
+  if(DOLAR&&abertas.some(p=>emDolar(p.mercado)))el.append(h("p","nota","Moedas: estimativa do que você receberia vendendo tudo "+(as?"às "+as+", porque o preço não atualizou":"agora")+", sem contar taxas; na venda de verdade pode sair diferente. Ações: último fechamento lido. Dólar de "+DOLAR.data+": "+reais(DOLAR.v)+", do Banco Central."));
   if(fechadas.length)el.append(h("h2","sep","O que você já vendeu"),tabela(fechadas,true));
   const d=h("details","sep",null,h("summary",null,"Todas as anotações ("+OPS.length+")"),h("ul","alertas",null,...[...OPS].reverse().map(linhaOp)),
     h("div","acoes",null,botao("Baixar planilha","",baixar),botao("Apagar tudo","",apagarTudo)));
@@ -166,15 +168,15 @@ function tabela(pos,fim){
   pos.forEach(p=>{
     const c=precoDe(p),v=valorDe(p),queda=p.mint&&v?1-v/(c.v*p.qtd):0;
     const res=fim?ganho(p.realizado,p.baixado>0?p.realizado/p.baixado:null):v==null?h("span","sec","sem preço agora"):ganho(v-p.custo,p.custo>0?v/p.custo-1:null);
-    tb.append(h("tr",null,null,h("td",null,p.ativo),h("td","sec tab",fim?MERCADOS[p.mercado]:qtdTxt(p.qtd)),h("td","sec tab",fim?"":"a "+(escondido?"R$ ••••":cada(p.custo/p.qtd))),
+    tb.append(h("tr",null,null,h("td",null,null,nomeAtivo(p.ativo,p)),h("td","sec tab",fim?CLASSE[p.mercado]:p.mercado==="renda_fixa"?"":qtdTxt(p.qtd)),h("td","sec tab",fim||p.mercado==="renda_fixa"?"":"a "+(escondido?"R$ ••••":cada(p.custo/p.qtd))),
       h("td","d tab","pagou "+din(fim?p.baixado:p.custo)+(fim?", recebeu "+din(p.recebido):v==null?"":(p.mint&&velha()?", valia ":", vale ")+din(v))),
       h("td","d tab",null,res,...(!fim&&v&&p.mint&&COTAS[p.mint].fora?[h("small","sec"," mercado em "+COTAS[p.mint].fora+", caixa que a ARK não conta: pode receber menos")]:!fim&&queda>.05?[h("small","sec"," vender tudo derruba o preço em "+pct(queda,0))]:!fim&&v===0?[h("small","sec"," sem mercado agora: conta como zero")]:!fim&&p.mint&&v!=null&&v&&COTAS[p.mint].caixa==null?[h("small","sec"," caixa não informado: pode receber menos")]:c?.dia?[h("small","sec"," preço digitado em "+c.dia)]:[])),
-      h("td","d",null,...(fim?[]:[...(!p.mint&&(!c||c.dia)?[botao("Preço de hoje","",()=>digitar(p))]:[]),botao("Vendi","",()=>vender(p))]))));
+      h("td","d",null,...(fim?[]:[...(!p.mint&&(!c||c.dia)?[botao("Preço de hoje","",()=>digitar(p))]:[]),p.mint?botao("Comprar","",()=>conferir(p.mint)):botaoCompra({simbolo:p.ativo},p.mercado,"btn"),botao("Vendi","",()=>vender(p))].filter(Boolean)))));
   });
   t.append(h("thead",null,null,hd),tb);return h("div","rolar minha",null,t);
 }
 function linhaOp(o){
-  return h("li","op",null,h("span",null,(o.tipo==="compra"?"Comprou ":"Vendeu ")+qtdTxt(+o.quantidade)+" "+o.ativo+" por "+din(+o.valor_brl)),h("time",null,hora(o.feita_em)),
+  return h("li","op",null,h("span",null,(o.tipo==="compra"?"Comprou ":"Vendeu ")+qtdTxt(+o.quantidade)+" "+o.ativo+" por "+din(+o.valor_brl)),h("time",null,semData(o)?"sem data":hora(o.feita_em)),
     botao("Apagar","",async e=>{
       if(!confirm("Apagar esta "+(o.tipo==="compra"?"compra":"venda")+" de "+o.ativo+"? Não dá para desfazer."))return;
       const b=e.target;b.disabled=true;
@@ -185,6 +187,8 @@ const manda=async(c,op)=>{try{const r=await nuvem().chamar(c,op);if(r.ok||r.stat
 let opsErroMsg="";
 
 // ---------- anotar ----------
+const SEM_DATA="2009-01-03T00:00:00.000Z";  // a compra que a pessoa não lembra quando foi vem antes de tudo, para a venda dela caber em qualquer dia
+const semData=o=>Date.parse(o.feita_em)===Date.parse(SEM_DATA);
 const agoraLocal=()=>{const d=new Date(agoraMs());return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
 function campo(txt,el,id){el.id="c-"+id;const l=h("label","campo",null,h("span",null,txt),el);return l}
 function entrada(modo,dica){const i=h("input");i.type="text";i.inputMode=modo;i.autocomplete="off";i.spellcheck=false;i.placeholder=dica||"";return i}
@@ -213,31 +217,35 @@ function formulario(titulo,campos,rotulo,montar,previa){
     }
     cotasEm=0;if(!g&&OPS)OPS.push({id,...o});  // salvou mas não releu: sem isto a pessoa anotaria de novo
     const aberta=f.isConnected;if(aberta)$("janela").close();  // fechou e abriu outra enquanto salvava: não mexe na outra
-    if(ativa==="carteira")tudo();else if(aberta)trocarAba("carteira");
+    if(ativa==="carteira"||ativa==="minha")tudo();else if(aberta)trocarAba("carteira");
   };
   janela(titulo,f);ver();return {f,ver};
 }
 const LIMITE=1e12,numOk=v=>v>0&&v<LIMITE;
 const diaOk=i=>{const t=Date.parse(i.value);return t>1230768e6&&t<=agoraMs()+36e5?new Date(t).toISOString():null};
 function anotar(pre={}){
-  const merc=h("select"),end=entrada("text","Cole o endereço ou o link"),cod=entrada("text","Exemplo: PETR4"),val=entrada("decimal","Exemplo: 100"),qtd=entrada("decimal","Exemplo: 1500 ou 0,25"),dia=quando();
-  Object.entries(MERCADOS).forEach(([k,t])=>{const o=h("option",null,t);o.value=k;merc.append(o)});merc.value=pre.mercado||"memecoins";
+  const merc=h("select"),end=entrada("text","Cole o endereço ou o link"),cod=entrada("text","Código ou nome da empresa"),val=entrada("decimal","Exemplo: 100"),qtd=entrada("decimal","Exemplo: 1500 ou 0,25"),dia=quando();
+  Object.entries(MERCADOS).slice(0,BANCO_GUARDA_TUDO?6:3).forEach(([k,t])=>{const o=h("option",null,t);o.value=k;merc.append(o)});merc.value=pre.mercado||(pre.mint?"memecoins":"b3");
+  // o app da corretora mostra o preço médio de cada; na moeda e na renda fixa a pessoa sabe o total
+  const modo=h("select");[["cada","de cada uma"],["todo","ao todo"]].forEach(([k,t])=>{const o=h("option",null,t);o.value=k;modo.append(o)});
+  const nomes=h("div","acoes cods"),semDia=h("input");nomes.setAttribute("role","group");nomes.setAttribute("aria-label","Códigos");semDia.type="checkbox";let sim="";
   if(pre.mint)end.value=pre.mint;else if(pre.ativo)cod.value=pre.ativo;
   let mexeu=false,mint=null,lendo=false,exata=null;
-  const cEnd=campo("Endereço da moeda",end,"end"),cCod=campo("Código da ação",cod,"cod"),meme=()=>merc.value==="memecoins",cota=()=>mint&&COTAS[mint];
-  const quanto=()=>exata??lerQtd(qtd.value),unit=()=>{const v=lerDin(val.value),q=quanto();return numOk(v)&&q>0?v/q:null};
+  const cEnd=campo("Endereço da moeda",end,"end"),cCod=campo("Código",cod,"cod"),cModo=campo("Esse valor é",modo,"modo"),cQtd=campo("Quantas você tem?",qtd,"qtd"),fixa=()=>merc.value==="renda_fixa",acao=()=>merc.value==="b3"||merc.value==="acoes_eua",meme=()=>merc.value==="memecoins",cota=()=>mint&&COTAS[mint];
+  const quanto=()=>fixa()?1:exata??lerQtd(qtd.value),pago=()=>{const v=lerDin(val.value);return !fixa()&&!meme()&&modo.value==="cada"?Math.round(v*quanto()*100)/100:v},unit=()=>{const v=pago(),q=quanto();return numOk(v)&&q>0?v/q:null};
   const quandoLi=()=>agoraMs()-cota().em>12e4?"às "+hora(new Date(cota().em).toISOString()).slice(-5):"agora";  // janela aberta há tempo: o preço já não é de agora
   const sugere=()=>{  // compra de agora: a quantidade sai do preço; a pessoa troca pelo número da carteira dela
     if(mexeu)return;exata=null;if(!meme()){qtd.value="";return}
-    const v=lerDin(val.value),c=cota();if(c&&DOLAR&&numOk(v)&&agoraMs()-Date.parse(dia.value)<6e5)exata=v/(c.usd*DOLAR.v);qtd.value=exata?qtdTxt(exata):"";
+    const v=lerDin(val.value),c=cota();if(c&&DOLAR&&numOk(v)&&!semDia.checked&&agoraMs()-Date.parse(dia.value)<6e5)exata=v/(c.usd*DOLAR.v);qtd.value=exata?qtdTxt(exata):"";
   };
-  const {ver}=formulario("Anotar compra",[campo("O que você comprou?",merc,"merc"),cEnd,cCod,campo("Quanto pagou ao todo, com as taxas? (R$)",val,"val"),campo("Quantas recebeu?",qtd,"qtd"),campo("Quando?",dia,"dia")],"Salvar compra",()=>{
-    const v=lerDin(val.value),q=quanto(),t=diaOk(dia);
+  const {ver}=formulario("Adicionar investimento",[campo("O que é?",merc,"merc"),cEnd,cCod,nomes,cQtd,campo("Quanto pagou? (R$)",val,"val"),cModo,campo("Quando comprou?",dia,"dia"),h("label","marca",null,semDia,h("span",null,"Não lembro a data"))],"Salvar",()=>{
+    const v=pago(),q=quanto(),t=semDia.checked?SEM_DATA:diaOk(dia);
     const m=endereco(end.value);
     if(meme()&&!m)return "Cole o endereço da moeda. É um código com 32 a 44 letras e números.";
     if(meme()&&(m!==mint||lendo)){clearTimeout(espera);busca();return "Buscando a moeda. Salve de novo em instantes."}  // nome e quantidade ainda são da anterior
-    const a=meme()?cota()?.nome||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):cod.value.trim().toUpperCase();
-    if(!meme()&&!/^[A-Z0-9.\-]{1,12}$/.test(a))return "Escreva o código da ação, como PETR4 ou AAPL.";
+    const a=meme()?cota()?.nome||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):cod.value.trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
+    if(acao()&&!a){const t0=cod.value,x=lerCodigo(cod.value,merc.value);mostra();setTimeout(()=>{if(cod.value===t0)sim=x.pede||""},700);return x.erro}  // toque duplo não confirma
+    if(!a)return "Escreva o nome, como CDB do Inter.";
     if(!numOk(v))return "Escreva quanto pagou, em reais.";
     if(!(q>0&&q<1e18))return duvida(qtd.value)||"Escreva quantas moedas ou ações recebeu.";
     if(!t)return "Confira o dia e a hora da compra.";
@@ -245,14 +253,23 @@ function anotar(pre={}){
   },()=>{
     sugere();const c=cota(),u=unit(),q=quanto();
     return [meme()&&mint?(lendo?"Buscando a moeda.":c?c.nome+" ("+mint.slice(0,4)+"…"+mint.slice(-4)+")"+(DOLAR?", "+cada(c.usd*DOLAR.v)+" cada "+quandoLi()+".":"."):(c===null?"Sem negociação agora.":"O preço não carregou.")+" Dá para anotar mesmo assim."):"",
-      u?qtdTxt(q)+" a "+cada(u)+" cada."+(!mexeu&&meme()?" Calculei pelo preço "+(quandoLi()==="agora"?"de agora":"das "+quandoLi().slice(3))+": se a sua carteira mostra outro número, troque.":""):exata==null?duvida(qtd.value):""].filter(Boolean).join(" ");
+      u&&!fixa()?qtdTxt(q)+" a "+cada(u)+" cada: "+reais(pago())+" ao todo."+(!mexeu&&meme()?" Calculei pelo preço "+(quandoLi()==="agora"?"de agora":"das "+quandoLi().slice(3))+": se a sua carteira mostra outro número, troque.":""):exata==null&&!fixa()?duvida(qtd.value):""].filter(Boolean).join(" ");
   });
-  const troca=()=>{cEnd.hidden=!meme();cCod.hidden=meme();cod.placeholder=merc.value==="b3"?"Exemplo: PETR4":"Exemplo: AAPL"};
+  const troca=()=>{
+    cEnd.hidden=!meme();cCod.hidden=meme();cQtd.hidden=fixa();cModo.hidden=meme()||fixa();modo.value=acao()?"cada":"todo";
+    cCod.firstChild.textContent=acao()?"Código":"Nome";cod.placeholder={b3:"Código ou nome, como PETR4",acoes_eua:"Código ou nome, como AAPL",cripto:"Exemplo: Bitcoin",renda_fixa:"Exemplo: CDB do Inter"}[merc.value]||"Exemplo: Consórcio";
+    mostra();
+  };
+  // digitou o nome: toca no código certo
+  const mostra=()=>{const t=cod.value.trim(),x=acao()&&t.length>1?lerCodigo(t,merc.value):{l:[]};
+    nomes.replaceChildren(...x.l.map(c=>botao(c+tipoCod(c),"",()=>{cod.value=c;mostra();ver();qtd.focus()})));nomes.hidden=!x.l.length};
+  cod.oninput=()=>{sim="";mostra()};semDia.onchange=()=>{dia.disabled=semDia.checked;ver()};
+  lerEmpresas().then(()=>{if(cod.isConnected)troca()});
   const busca=async()=>{
     const m=endereco(end.value)||null;if(m===mint&&m)return;mint=m;ver();if(!m)return;
     lendo=true;delete COTAS[m];ver();await Promise.allSettled([lerMoedas([m]),lerDolar()]);if(mint===m){lendo=false;ver()}
   };
-  let espera;end.oninput=()=>{clearTimeout(espera);espera=setTimeout(busca,400)};merc.onchange=()=>{troca();ver()};qtd.oninput=()=>{mexeu=true;exata=null};
+  let espera;end.oninput=()=>{clearTimeout(espera);espera=setTimeout(busca,400)};merc.onchange=()=>{troca();ver()};modo.onchange=ver;qtd.oninput=()=>{mexeu=true;exata=null};
   troca();if(pre.mint)busca();
 }
 function vender(p){
@@ -277,7 +294,7 @@ function vender(p){
 }
 function digitar(p){
   const i=entrada("decimal","Exemplo: 38,50"),f=h("form","anota"),erro=h("p","neg"),b=h("button","btn sim","Salvar preço");b.type="submit";erro.setAttribute("role","alert");
-  f.append(campo("Quanto vale uma "+p.ativo+" hoje? (R$)",i,"preco"),erro,b);
+  f.append(campo(p.mercado==="renda_fixa"?"Quanto vale hoje? (R$)":"Quanto vale uma "+p.ativo+" hoje? (R$)",i,"preco"),erro,b);
   f.onsubmit=e=>{e.preventDefault();const v=lerDin(i.value);if(!numOk(v)){erro.textContent="Escreva o preço em reais.";return}
     try{localStorage.setItem(PRECOS,JSON.stringify({...digitados(),[p.chave]:{p:v,ts:new Date(agoraMs()).toISOString()}}))}catch(e){}$("janela").close();tudo()};
   janela("Preço de hoje",f);
@@ -343,7 +360,7 @@ function botaoSeguir(mint,nome){
 // ---------- levar embora ou apagar ----------
 // célula que começa com = + - @ viraria fórmula ao abrir na planilha
 const celula=v=>{v=String(v??"");if(/^[=+\-@\t]/.test(v))v="'"+v;return /[;,"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const planilha=ops=>["Data;Tipo;Mercado;Ativo;Endereço;Quantidade;Valor em reais",...ops.map(o=>[new Date(o.feita_em).toLocaleString("pt-BR"),o.tipo,MERCADOS[o.mercado],o.ativo,o.mint,String(o.quantidade).replace(".",","),String(o.valor_brl).replace(".",",")].map(celula).join(";"))].join("\r\n");
+const planilha=ops=>["Data;Tipo;Mercado;Ativo;Endereço;Quantidade;Valor em reais",...ops.map(o=>[semData(o)?"sem data":new Date(o.feita_em).toLocaleString("pt-BR"),o.tipo,MERCADOS[o.mercado],o.ativo,o.mint,String(o.quantidade).replace(".",","),String(o.valor_brl).replace(".",",")].map(celula).join(";"))].join("\r\n");
 function baixar(){
   const a=h("a"),u=URL.createObjectURL(new Blob(["\ufeff"+planilha(OPS)],{type:"text/csv"}));
   a.href=u;a.download="minha-carteira-ark.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1e4);

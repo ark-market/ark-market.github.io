@@ -32,12 +32,10 @@ if(volta.has("access_token")||volta.has("error_description"))history.replaceStat
 const css=(el,s)=>{el.style.cssText=s;return el};
 const el=(tag,s,txt)=>{const e=css(document.createElement(tag),s);if(txt)e.textContent=txt;return e};
 // Mesmo sistema visual do app: noite, cromo, aço, cantos retos, Saira, escala 4/8/12/16/24/32 e a marca do cabeçalho.
-// a cena (scripts/cena_arca.py) fica à direita do formulário no computador e acima dele no celular; o painel técnico também usa esta tela, por isso o estilo mora aqui
+// o painel técnico também usa esta tela, por isso o estilo mora aqui
 const tela=el("div","position:fixed;inset:0;z-index:9999;color:#e6e8eb;font:16px/1.5 Saira,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:safe center;overflow:auto;text-align:left");tela.className="entrada";
-const estilo=el("style","",`.entrada{align-items:flex-start;gap:24px;padding:32px max(32px,calc(50vw - 540px));background:linear-gradient(90deg,#0b0d11 26%,rgba(11,13,17,.86) 40%,transparent 66%),url(marca/arca-larga.jpg) 92% 50%/cover no-repeat #0b0d11}
-.entrada input::placeholder{color:#8b929d;opacity:1}.entrada button{transition:background-color .2s,border-color .2s,color .2s}.entrada button:hover{border-color:#a3aab4!important}.entrada :focus-visible{outline:2px solid #e6e8eb;outline-offset:2px}
-@media (max-width:760px),(max-width:1000px) and (orientation:portrait){.entrada{align-items:center;justify-content:flex-start!important;gap:20px;padding:236px 24px 32px;background:linear-gradient(rgba(11,13,17,0) 176px,#0b0d11 268px) local,url(marca/arca-alta.jpg) 50% -36px/max(100%,380px) auto no-repeat local #0b0d11}.entrada img{display:none}}
-@media (min-width:761px) and (max-width:1000px) and (orientation:portrait){.entrada{padding-top:300px;background:linear-gradient(rgba(11,13,17,0) 220px,#0b0d11 290px) local,url(marca/arca-faixa.jpg) 78% 0/auto 290px no-repeat local #0b0d11}}`);
+const estilo=el("style","",`.entrada{align-items:center;gap:24px;padding:32px 24px;background:#0b0d11}
+.entrada input::placeholder{color:#8b929d;opacity:1}.entrada button{transition:background-color .2s,border-color .2s,color .2s}.entrada button:hover{border-color:#a3aab4!important}.entrada :focus-visible{outline:2px solid #e6e8eb;outline-offset:2px}`);
 const titulo=el("div","width:min(360px,100%);display:flex;align-items:center;gap:12px;line-height:1.1");
 const logo=el("img","width:52px;height:52px");logo.src="marca/ark-simbolo.svg";logo.alt="";
 const nome=el("div","");
@@ -53,7 +51,7 @@ const senha=el("input",email.style.cssText);
 senha.type="password";senha.required=true;senha.placeholder="senha";senha.autocomplete="current-password";senha.setAttribute("aria-label","Senha");
 const entrar=el("button","font:inherit;font-weight:600;letter-spacing:.04em;color:#000;background:#e6e8eb;border:0;border-radius:0;height:48px;margin-top:4px;cursor:pointer","Entrar");
 entrar.type="submit";
-const oque=el("p","margin:0;color:#e6e8eb;font-size:18px;max-width:360px","Acompanha memecoins, ações dos EUA e da B3 e mostra o que deu certo e o que deu errado.");
+const oque=el("p","margin:0;color:#e6e8eb;font-size:18px;width:min(360px,100%)","A sua carteira, as empresas da bolsa em palavras simples e as memecoins com sinal de golpe, num lugar só.");
 const esqueci=el("button","font:inherit;font-size:14px;color:#a3aab4;background:none;border:0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px","Esqueci a senha");
 esqueci.type="button";
 const trocar=el("button","font:inherit;font-weight:600;color:#e6e8eb;background:none;border:1px solid #444c59;border-radius:0;height:48px;cursor:pointer","Criar conta");
