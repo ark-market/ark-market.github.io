@@ -91,6 +91,7 @@ function escolherF(){
     const t=i.value.trim(),m=endereco(t),x=t.toUpperCase();
     if(m)return l.replaceChildren(abre("Comprar a moeda "+m.slice(0,4)+"…"+m.slice(-4),{mercado:"memecoins",mint:m}));
     const e=t.length<2?[]:[...procurar(t,empresasDe("b3")).slice(0,3),...procurar(t,empresasDe("acoes_eua")).slice(0,3)].flatMap(e=>e.c.slice(0,3).map(c=>[c,e.us?"acoes_eua":"b3",nomeEmp(e)]));
+    e.unshift(...fundosDe(t).map(c=>[c,FUNDOS[c][0],FUNDOS[c][1]]));
     if(/^[A-Z][A-Z0-9]{3}(11|3[2-59])$/.test(x)&&!e.some(([c])=>c===x))e.unshift([x,"b3",x.endsWith("11")?"fundo da bolsa":"empresa de fora, pela B3"]);  // fundo e BDR não estão na lista de empresas
     const cr=nomeCripto(t),moedas=t.length<2?[]:moedasLidas(t).slice(0,4).map(a=>abre(comFim(a.simbolo,a.mint)+" · memecoin",{mercado:"memecoins",ativo:a.simbolo,mint:a.mint}));
     if(Object.hasOwn(CRIPTOS,cr))moedas.unshift(abre(cr,{mercado:"cripto",ativo:cr,mint:CRIPTOS[cr]}));
@@ -103,7 +104,7 @@ function escolherF(){
 async function ordemF({mercado,ativo,mint=null,pos=null}){
   const meu=++pedido,de_quem=conta,venda=!!pos;
   janela(venda?"Vender no treino":"Comprar no treino",h("p","sec","Lendo o preço de agora"));
-  if(!FIC)await lerFic();
+  await Promise.all([FIC?0:lerFic(),meus()]);
   if(meu!==pedido)return;
   if(!FIC)return janela("Conta de treino",h("p","neg",ficErro));
   if(!FIC.conta)return abrirF(()=>ordemF({mercado,ativo,mint,pos}));
@@ -131,16 +132,17 @@ async function ordemF({mercado,ativo,mint=null,pos=null}){
     fatos.push(a?leituraDe(a):["sec","A ARK não leu as primeiras compras dela, então não diz se é golpe."]);
     fatos.push([ct.caixa<CAIXA?"neg":"sec","Caixa agora: US$ "+Math.round(ct.caixa).toLocaleString("pt-BR")+(ct.caixa<CAIXA?". A ARK pede US$ "+CAIXA.toLocaleString("pt-BR")+".":".")]);
   }
+  if(!venda&&perfilLido!==conta)fatos.push(["neg","O seu perfil não carregou: os seus limites não foram conferidos."]);
   if(venda&&pos.porque?.length)fatos.push(["sec","Você comprou porque: “"+pos.porque.slice(-3).join("”; “")+"”."]);
-  if(us&&mint)fatos.push(["sec","Preço da versão em token da ação, que negocia o dia todo."]);
+  if(us&&mint)fatos.push(["sec","Preço e custo da versão em token, que negocia o dia todo. Na corretora o custo costuma ser menor."]);
   const ver=()=>{
     erro.textContent=passa.textContent="";const c=cota();if(!c)return void(aviso.textContent=mint?"O preço não carregou.":"");
-    if(venda){const q=quanto(),era="Pagou "+cadaF(pos.custo/pos.qtd)+" cada; agora "+cadaF(c.p)+". ";if(!(q>0))return void(aviso.textContent=duvida(qtd.value)||era);const r=cent(vendaF(q,c)),g=r-pos.custo*Math.min(q/pos.qtd,1);return void(aviso.textContent=era+"Você recebe perto de "+dinF(r)+", já com o custo: "+(Math.abs(g)<.005?"sai no zero a zero.":(g>0?"ganho de ":"perda de ")+dinF(Math.abs(g))+"."))}
+    if(venda){const q=quanto(),era="Pagou "+cadaF(pos.custo/pos.qtd)+" cada; agora "+cadaF(c.p)+". ";if(!(q>0))return void(aviso.textContent=duvida(qtd.value)||era);if(q>pos.qtd*(1+1e-9))return void(aviso.textContent=era+"Você tem "+qtdTxt(pos.qtd)+".");const r=cent(vendaF(q,c)),g=r-pos.custo*Math.min(q/pos.qtd,1);return void(aviso.textContent=era+"Você recebe perto de "+dinF(r)+", já com o custo: "+(Math.abs(g)<.005?"sai no zero a zero.":(g>0?"ganho de ":"perda de ")+dinF(Math.abs(g))+"."))}
     const v=quer(),q=compraF(v,c);if(!(q>0))return void(aviso.textContent=mint||us?"Preço agora: "+cadaF(c.p)+".":"");
     const w=((tenho?.v??tenho?.p.custo??0)+v)/s.total;
     aviso.textContent="Você recebe perto de "+qtdTxt(q)+" "+ativo+", a "+cadaF(c.p)+" cada. Vendendo logo em seguida, voltariam "+dinF(vendaF(q,c))+": a diferença é o custo.";
     const r=(s.l.filter(x=>ARRISCADO(x.p.mercado)).reduce((t,x)=>t+(x.v??x.p.custo),0)+v)/s.total;
-    passa.textContent=[ARRISCADO(mercado)&&lim.risco!=null&&r>lim.risco/100+.005?"Memecoins e cripto seriam "+pc(r)+" da conta. O limite do seu perfil é "+lim.risco+"%.":"",lim.maior!=null&&w>lim.maior/100+.005?ativo+" sozinho seria "+pc(w)+". O seu limite para um investimento só é "+lim.maior+"%.":""].filter(Boolean).join(" ");
+    passa.textContent=[ARRISCADO(mercado)&&lim.risco!=null&&r>lim.risco/100+.005?"Memecoins e cripto seriam "+pc(r)+" da conta. O limite do seu perfil é "+lim.risco+"%.":"",lim.maior!=null&&!AMPLO(ativo,mercado)&&w>lim.maior/100+.005?ativo+" sozinho seria "+pc(w)+". O seu limite para um investimento só é "+lim.maior+"%.":""].filter(Boolean).join(" ");
   };
   const fatia=(t,k)=>botao(t,"",()=>{if(venda){exata=pos.qtd*k;qtd.value=qtdTxt(exata)}else val.value=cent(s.livre*k).toFixed(2).replace(".",",");ver()});
   qtd.oninput=()=>{exata=null};

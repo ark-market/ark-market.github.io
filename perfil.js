@@ -24,6 +24,8 @@ function enquadrar(p){
   return {k:ordem[teto],...TIPOS[ordem[teto]],porque:"Porque "+porque+"."};
 }
 const limites=(p,q)=>({risco:p.lim?.risco??q?.risco??null,maior:p.lim?.maior??q?.maior??null});
+// fundo com o mercado inteiro dentro: o teto de um investimento só não vale para ele (DEC-082)
+const AMPLO=(c,m)=>m==="b3"?c==="IVVB11"||c==="BOVA11":m==="acoes_eua"&&c==="SPY";  // com o mercado: memecoin pode se chamar SPY
 const pc=v=>v<.01?"menos de 1%":Math.round(v*100)+"%";
 // cada posição aberta com o peso dela. Sem preço de hoje, pesa pelo que foi pago
 function pesos(pos,vale){
@@ -39,13 +41,13 @@ function achados(p,q,pos,vale,empresaDe){
   if(lim.risco!=null&&risco>lim.risco/100+.005)out.push(["neg","Memecoins e cripto são "+pc(risco)+" do que você tem. O limite do seu perfil é "+lim.risco+"%."]);
   if(p.prazo==="curto"&&oscila>.3)out.push(["neg","Você disse que vai usar este dinheiro em menos de 1 ano, e "+pc(oscila)+" está em ações e moedas, que podem cair de um dia para o outro."]);
   if(p.reserva==="nao"&&oscila>0)out.push(["neg","Você disse que se manteria menos de 1 mês sem renda. Se precisar vender às pressas, pode ser justo na queda."]);
-  if(l.length>1&&lim.maior!=null)l.filter(x=>x.w>lim.maior/100+.005&&x.p.mercado!=="renda_fixa").forEach(x=>out.push(["neg",x.p.ativo+" sozinho é "+pc(x.w)+" do que você tem. O limite do seu perfil para um investimento só é "+lim.maior+"%."]));
+  if(l.length>1&&lim.maior!=null)l.filter(x=>x.w>lim.maior/100+.005&&x.p.mercado!=="renda_fixa"&&!AMPLO(x.p.ativo,x.p.mercado)).forEach(x=>out.push(["neg",x.p.ativo+" sozinho é "+pc(x.w)+" do que você tem. O limite do seu perfil para um investimento só é "+lim.maior+"%."]));
   const setor=new Map();
   l.forEach(x=>{
     const e=!x.p.mint&&empresaDe(x.p);if(!e)return;
     if(e.s)setor.set(e.s,[...(setor.get(e.s)||[]),x]);
-    const u=e.parcial||e.ano,nome=x.p.ativo;
-    if(u?.luc<0)out.push(["neg",nome+" teve "+lucroTxt(u.luc,e).toLowerCase().replace(/r\$/g,"R$").replace(/us\$/g,"US$")+" nas contas até "+diaBr(u.fim)+"."]);
+    const u=e.parcial||e.ano,nome=x.p.ativo,mais=risco60(e)?" Empresas dos EUA assim chegaram a cair 20% ou mais em 3 meses em 22 de cada 100 vezes; as outras, em 10. Metade dessa diferença é de ações que já balançavam mais.":"";
+    if(u?.luc<0)out.push(["neg",nome+" teve "+lucroTxt(u.luc,e).toLowerCase().replace(/r\$/g,"R$").replace(/us\$/g,"US$")+" nas contas até "+diaBr(u.fim)+"."+mais]);
     else if(u?.luc>0&&u.luc0>0&&u.luc<u.luc0*.7)out.push(["neg","O lucro de "+nome+" caiu "+pc(1-u.luc/u.luc0)+" nas contas até "+diaBr(u.fim)+"."]);
     if(u?.pl<0&&!recompra(e))out.push(["neg",nome+" deve mais do que tem, nas contas até "+diaBr(u.fim)+"."]);
   });
@@ -58,7 +60,7 @@ function achados(p,q,pos,vale,empresaDe){
 const cabe=(tem,total,lim)=>lim>=100?null:Math.max(0,(lim/100*total-tem)/(1-lim/100));
 // antes de uma compra: [cor, frase] com quanto a pessoa já tem disso, contra o limite dela; null se não há o que dizer
 function jaTem(p,q,pos,vale,mercado,ativo,mint){
-  const {l,total}=pesos(pos,vale),lim=limites(p,q);if(!l.length)return null;
+  const {l,total}=pesos(pos,vale),lim=limites(p,q);if(!l.length)return null;if(AMPLO(ativo,mercado))lim.maior=null;
   const falta=(tem,k)=>{const c=cabe(tem,total,k);return c>=1?" Até ele cabem "+reais(Math.floor(c))+"."+(l.some(x=>x.estimado)?" A conta usa o valor pago onde falta o preço de hoje.":""):""};
   const r=l.filter(x=>ARRISCADO(x.p.mercado)).reduce((s,x)=>s+x.w,0),x=l.find(x=>x.p.mercado===mercado&&(mint?x.p.mint===mint:x.p.ativo===ativo));  // símbolo de moeda se repete; o endereço não
   if(ARRISCADO(mercado)&&lim.risco!=null)return [r>=lim.risco/100?"neg":"sec","Memecoins e cripto já são "+(r?pc(r):"0%")+" do que você tem. O limite do seu perfil é "+lim.risco+"%."+falta(r*total,lim.risco)];

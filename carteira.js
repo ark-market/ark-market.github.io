@@ -64,7 +64,7 @@ const nuvem=()=>window.ARK_NUVEM;
 const CRIPTOS={Bitcoin:"cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij",SOL:"So11111111111111111111111111111111111111112"};
 const mintDe=p=>p.mint||(p.mercado==="cripto"&&Object.hasOwn(CRIPTOS,p.ativo)?CRIPTOS[p.ativo]:null);
 let conta=0;  // muda quando a sessão acaba: resposta que ainda vinha da conta anterior é descartada
-function esquecerCarteira(){conta++;pedido++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;ESC=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
+function esquecerCarteira(){conta++;pedido++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;ESC=null;operEm=0;operIndo=null;opsVelha=false;opsErro="";opsIndo=null;precosIndo=null;cotasEm=0;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
 function lerOps(){
   if(opsIndo)return opsIndo;
   const de_quem=conta,vai=(async()=>{
@@ -113,8 +113,14 @@ async function lerDolar(){
   const l=await pega("https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/1?formato=json"),v=+l?.[0]?.valor;
   if(v>0)DOLAR={v,data:String(l[0].data).slice(0,5),em:Date.now()};
 }
-async function lerPrecos(pos){
-  if(Date.now()-cotasEm<55e3)return false;
+let precosIndo=null;
+// quem pede no meio de uma leitura espera por ela; cotasEm=0 força outra
+function lerPrecos(pos){
+  if(precosIndo&&cotasEm)return precosIndo;
+  if(Date.now()-cotasEm<55e3)return Promise.resolve(false);
+  const vai=buscarPrecos(pos).finally(()=>{if(precosIndo===vai)precosIndo=null});return precosIndo=vai;
+}
+async function buscarPrecos(pos){
   cotasEm=Date.now();
   const mints=pos.filter(p=>p.qtd&&mintDe(p)).map(mintDe);
   const [m]=await Promise.allSettled([mints.length?lerMoedas(mints):0,pos.some(p=>p.qtd&&(emDolar(p.mercado)||mintDe(p)))?lerDolar():0]);
@@ -267,9 +273,9 @@ function anotar(pre={}){
     if(meme()&&(m!==mint||lendo)){clearTimeout(espera);busca();return "Buscando a moeda. Salve de novo em instantes."}  // nome e quantidade ainda são da anterior
     const a=meme()?nomeLido||mint===pre.mint&&nomeLimpo(pre.ativo)||mint.slice(0,6):acao()?(lerCodigo(cod.value,merc.value,sim).c||""):(merc.value==="cripto"?nomeCripto(cod.value):cod.value).trim().replace(/[<>\x00-\x1f\x7f]/g,"").slice(0,24);
     if(acao()&&!a){const t0=cod.value,x=lerCodigo(cod.value,merc.value);mostra();setTimeout(()=>{if(cod.value===t0)sim=x.pede||""},700);return x.erro}  // toque duplo não confirma
-    if(!a)return "Escreva o nome, como CDB do Inter.";
+    if(!a)return "Escreva o nome, como "+(merc.value==="cripto"?"Bitcoin":"CDB do Inter")+".";
+    if(!fixa()&&!(q>0&&q<1e18))return duvida(qtd.value)||"Escreva quantas moedas ou ações recebeu.";
     if(!numOk(v))return "Escreva quanto pagou, em reais.";
-    if(!(q>0&&q<1e18))return duvida(qtd.value)||"Escreva quantas moedas ou ações recebeu.";
     if(!t)return "Confira o dia e a hora da compra.";
     return {tipo:"compra",mercado:merc.value,ativo:a,...(meme()?{mint}:{}),quantidade:q,valor_brl:v,feita_em:t};
   },()=>{
