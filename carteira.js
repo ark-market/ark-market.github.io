@@ -64,7 +64,7 @@ const nuvem=()=>window.ARK_NUVEM;
 const CRIPTOS={Bitcoin:"cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij",SOL:"So11111111111111111111111111111111111111112"};
 const mintDe=p=>p.mint||(p.mercado==="cripto"&&Object.hasOwn(CRIPTOS,p.ativo)?CRIPTOS[p.ativo]:null);
 let conta=0;  // muda quando a sessão acaba: resposta que ainda vinha da conta anterior é descartada
-function esquecerCarteira(){conta++;pedido++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
+function esquecerCarteira(){conta++;pedido++;if(typeof esquecerPerfil==="function")esquecerPerfil();if(typeof esquecerFic==="function")esquecerFic();OPS=null;OPER=null;ESC=null;operEm=0;opsVelha=false;opsErro="";opsIndo=null;try{localStorage.removeItem(PRECOS)}catch(e){}const d=$("janela");if(d.open)d.close();if(["carteira","operador","minha","simulacoes"].includes(ativa)){$("ramo").replaceChildren();$("abas").replaceChildren()}}
 function lerOps(){
   if(opsIndo)return opsIndo;
   const de_quem=conta,vai=(async()=>{

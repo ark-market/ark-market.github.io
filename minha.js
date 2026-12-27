@@ -266,6 +266,8 @@ function minha(){
       h("div","acoes",null,botao("Adicionar investimento","sim",()=>anotar()),botao("Ver a carteira","",()=>trocarAba("carteira"))));
   }else el.replaceChildren(h("h1",null,"A sua área"),h("p","fonte","A ARK mostra o risco antes de você comprar: sinal de golpe em memecoin, balanço de empresa e o que passa do seu limite."));
 
+  const esc=typeof escolhaArk==="function"&&escolhaArk(true);if(esc)el.append(esc);  // só quem a nuvem deixa ler recebe
+
   // 2. o que pede atenção | o perfil
   const lidas=abertas.filter(x=>{const e=empresaDe(x);return (e?.parcial||e?.ano)?.luc!=null}).length,duas=h("div","duas"),ach=achados(p,q,pos,valorDe,empresaDe);
   if(abertas.length)duas.append(bl(h("h2",null,"O que pede a sua atenção"),ach.length?h("ul","achado",null,...ach.slice(0,8).map(([c,x])=>h("li",null,null,h("span","fato "+c,x)))):h("p",null,(q?"Nada fora dos seus limites. ":"")+(lidas?"A ARK leu o balanço de "+lidas+" dos seus "+abertas.length+" investimentos: nenhum no prejuízo.":"")+(q?"":" Responda o perfil para a ARK olhar também os seus limites."))));

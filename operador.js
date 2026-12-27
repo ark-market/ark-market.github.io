@@ -1,6 +1,6 @@
 // Operador fictício (DEC-067): US$ 1.000 de mentira com preço de verdade. Só a conta do dono recebe a linha (RLS);
 // para as outras a leitura volta vazia e a aba não existe. Usa h, $, pct, hora, agoraMs, tudo, ativa e nuvem.
-let OPER=null,operEm=0;
+let OPER=null,operEm=0,ESC=null;  // ESC: a Escolha da ARK das outras contas (linha 3 de estado)
 const dolar=v=>v==null?"—":(v<0?"−":"")+"US$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const comSinal=v=>h("span",v>0?"pos":v<0?"neg":"",(v>0?"+":"")+dolar(v));
 async function lerOperador(){
@@ -9,8 +9,9 @@ async function lerOperador(){
   try{
     const r=await nuvem().chamar("operador?select=conteudo,atualizado_utc");if(!r.ok)return;
     const l=await r.json(),novo=l[0]?{...l[0].conteudo,lido:l[0].atualizado_utc}:null;
-    if(de_quem!==conta||JSON.stringify(novo)===JSON.stringify(OPER))return;
-    const aberto=$("janela").open||document.activeElement?.closest(".painel");OPER=novo;if(aberto)desenhado="";else tudo();
+    const q=novo?null:await nuvem().chamar("estado?id=eq.3&select=conteudo"),esc=q?.ok?(await q.json())[0]?.conteudo||null:q?ESC:null;  // falha passageira não apaga a seção
+    if(de_quem!==conta||JSON.stringify([novo,esc])===JSON.stringify([OPER,ESC]))return;
+    const aberto=$("janela").open||document.activeElement?.closest(".painel");OPER=novo;ESC=esc;if(aberto)desenhado="";else tudo();
   }catch(e){}  // sem rede: fica o que já estava na tela, com a hora dele
 }
 const SAIDAS={stop:"limite de perda",alvo:"alvo de ganho",prazo:"fim do prazo",piloto:"decisão do piloto",sumiu:"sem mercado",incerta:"preço sem confirmação, valeu o último"};
@@ -31,6 +32,25 @@ function curva(pts,ini){
   [["fill","none"],["stroke",y.at(-1)>=ini?"var(--verde)":"var(--carm)"],["stroke-width",2],["vector-effect","non-scaling-stroke"]].forEach(a=>p.setAttribute(...a));
   s.append(b,p);return h("div","linha curva",null,s,h("p","nota","Tracejado: os "+dolar(ini)+" do começo."));
 }
+// Escolha da ARK (DEC-081). As frases vêm de escolha.py, só para quem tem acesso: este arquivo é público e não pode trazer a recomendação
+function escolhaArk(curta){
+  const e=OPER?.escolha||ESC;if(!e)return null;
+  const s=h("section","sep",null,h("h2",null,"Escolha da ARK"));
+  if(e.erro)return s.append(h("p","sec","A leitura de hoje falhou. A ARK tenta de novo em 5 minutos.")),s;
+  s.append(h("p","fim",null,chip("COMPRAR")," "+e.titulo),h("p",null,e.resumo));
+  if(curta)return s.append(h("div","acoes",null,botao("Ver motivos, cenários e cada ação","",()=>{const x=escolhaArk();x.firstChild.remove();janela("Escolha da ARK",x)}))),s;
+  s.append(h("div","acoes",null,botaoCompra({simbolo:e.simbolo},"acoes_eua","btn sim compra")),
+    ...e.blocos.map(([q,x])=>q==="ul"?h("ul","alertas",null,...x.map(([n,t])=>h("li",null,null,h("b",null,n+": "),t))):h(q==="h3"?"h3":"p",q==="sec"?q:null,x)));
+  e.leituras.forEach(l=>{
+    const k="escolha-"+l.ativo,d=h("details",null,null,h("summary",null,l.titulo));
+    d.open=abertos.has(k);d.ontoggle=()=>d.open?abertos.add(k):abertos.delete(k);
+    d.append(h("ul","alertas",null,...l.fatos.map(([q,x])=>h("li",null,null,h("span","fato "+q,x))),
+      ...l.noticias.map(n=>h("li",null,n.texto,...(n.assunto?[h("span","sec"," "+n.assunto[0].toUpperCase()+n.assunto.slice(1)+": "+n.mexe+".")]:[]),h("time",null,hora(n.ts),...(n.url&&n.fonte?[" · ",fora_(n.fonte,n.url)]:[])))),
+      ...(l.noticias.length||!l.sem_noticia?[]:[h("li","sec",l.sem_noticia)])));
+    s.append(d);
+  });
+  return s.append(h("p","nota",e.nota)),s;
+}
 function operador(){
   const el=$("ramo"),o=OPER;el.replaceChildren();el.setAttribute("aria-labelledby","t-operador");
   const hoje=o.dias.at(-1),bloco=(v,t)=>h("span","tab",null,h("b",null,null,v),t),min=o.marcado?(agoraMs()-Date.parse(o.marcado))/6e4:0;
@@ -40,6 +60,7 @@ function operador(){
   el.append(h("div","res",null,bloco(dolar(o.patrimonio),"patrimônio"),bloco(comSinal(o.lucro),"desde o começo"),bloco(comSinal(hoje?hoje.resultado:0),hoje?"no dia "+hoje.dia.slice(8)+"/"+hoje.dia.slice(5,7):"hoje"),
     bloco(comSinal(o.media_dia),"média por dia, meta "+dolar(o.meta_dia).replace(",00","")),...(o.vendas?[bloco(o.ganhou+" de "+o.vendas,"vendas com lucro")]:[])));
   if(o.curva.length>1)el.append(curva(o.curva,o.inicio_usd));
+  const es_=escolhaArk();if(es_)el.append(es_);
   el.append(h("h2","sep","Aberto agora"));
   if(!o.posicoes.length)el.append(h("p","sec","Nada comprado. "+dolar(o.livre)+" livres."));
   else el.append(h("ul","alertas",null,...o.posicoes.map(p=>h("li",null,null,h("b",null,p.simbolo+" "),"pagou "+dolar(p.usd)+(p.valor==null?"":", vale "+dolar(p.valor)+" "),...(p.valor==null?[]:[comSinal(p.valor-p.usd)]),p.sem_preco_desde?h("span","neg"," · sem preço confiável desde "+hora(p.sem_preco_desde)):"",
